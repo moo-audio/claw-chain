@@ -145,6 +145,18 @@ int main(int argc, char** argv)
     check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0 && std::fabs(db(r.rmsKeyOff) - ref) < 1.0,
           "in band (100 Hz): ducked >9 dB while key sounds, back after", db(r.rmsKeyOn), db(r.rmsKeyOff));
 
+    // 2b. live spectrum: the key (60 Hz) lights band 3 (47-73 Hz), not band 12; the target (100 Hz) shows in
+    //     band 4 (73-112 Hz) both before ("In") and after ("Out"), and "Out" is marked as inside Low..High (+24).
+    {
+        auto lvl = [&](int idx, float range) { return (int)std::lround(tgt.e->getParameter(tgt.e, idx) * range); };
+        const int key3 = lvl(15 + 2, 23), key12 = lvl(15 + 11, 23), in4 = lvl(31 + 3, 23), in12 = lvl(31 + 11, 23);
+        const int out4 = lvl(47 + 3, 47);
+        const bool ok = key3 > key12 + 6 && in4 > in12 + 6 && out4 >= 24;
+        std::printf("%s  %-58s key3 %d key12 %d in4 %d in12 %d out4 %d\n", ok ? "PASS" : "FAIL",
+                    "spectrum: key, in and out land in the right bands", key3, key12, in4, in12, out4);
+        if (!ok) ++fails;
+    }
+
     // 3. out of band
     r = runPair(src, tgt, 3000.0, false);
     check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 1.0, "out of band (3 kHz): within 1 dB", db(r.rmsKeyOn), db(r.rmsKeyOff));

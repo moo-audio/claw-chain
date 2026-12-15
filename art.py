@@ -14,6 +14,14 @@ One touch page: three Q-Link columns of controls (Setup, Band, Dynamics) and a d
   cut_strip.png     25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
   status_strip.png   4 frames: No Source / Linked / Sending / Link Busy                (follows Status)
   source_panel.png   static: what the band view shows in Source mode
+Second page, SPECTRUM: the Band controls and a live 16-band analyzer.
+  page_spectrum.png  background: grid, frequency labels, legend
+  ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer       (follow Low / High)
+  spec_out.png       48 frames: a band's bar, target after ducking; 0-23 grey, 24-47 lit inside Low..High
+  spec_in.png        24 frames: a band's outline cap, target before ducking
+  spec_key.png       24 frames: a band's key line
+  The three spec_* strips are shared by all 16 band columns (one file each), each column following its own
+  parameter ("Out n", "In n", "Key n").
 The two masks over the lit band leave exactly Low..High lit: that is the ducked band, as on a spectrum ducker.
 Each strip is kept under ~12 MB decoded (w x h x 4 x frames), the SDK's limit for MPC memory.
 """
@@ -166,6 +174,127 @@ def source_panel(path):
     c.save(path)
 
 
+# ---- SPECTRUM page -----------------------------------------------------------------------------------------------
+SPEC = A.span_rect(1, 3)                    # x 333, y 35, 938 x 579
+RX, RY, RW, RH = 352, 56, 900, 40           # ruler with the Low / High band edges
+GX, GY, GW, GH = 352, 104, 900, 392         # bar area
+NB, LEVELS = 16, 24                         # bands, level steps (must match the plugin)
+BAR_W = 56                                  # each band picture is 56 px wide at x = GX + round(b * GW / NB)
+LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
+DIM = "ff5a5262"                            # target after ducking, outside the band
+GHOST = "ffe8e0ec"                          # target before ducking (outline)
+KEYC = "ff5cf0b4"                           # key
+
+
+def band_x(b):
+    return GX + int(round(b * GW / NB))
+
+
+def level_y(i):
+    """Top of a column at level step i (1..LEVELS-1) inside a band picture of height GH."""
+    return GH - 4 - (GH - 8) * i / (LEVELS - 1)
+
+
+def spectrum_page(path):
+    c = A.Canvas(A.PAGE_W, A.PAGE_H)
+    c.gradient(BG_TOP, BG_BOT)
+    c.glow(260, 80, 520, "ff3a1830", 0.8)
+    c.glow(1100, 560, 480, "ff2a1426", 0.6)
+    x, y, w, h = A.column_rect(0)
+    c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
+    c.heading("Band", x + 12, 9, PINK, 17, rule_to=x + w - 4)
+    x, y, w, h = SPEC
+    c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
+    c.heading("Live spectrum", x + 12, 9, PINK, 17, rule_to=x + w - 4)
+    # ruler track
+    c.panel((RX - 2, RY - 2, RW + 4, RH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    c.gradient(BAND_A, BAND_B, rect=(RX, RY, RW, RH), horizontal=True)
+    c.rect((RX, RY, RW, RH), "70140c14")
+    # bar area: horizontal level lines every 4 steps (11 dB), vertical lines at the decades
+    c.panel((GX - 2, GY - 2, GW + 4, GH + 4), radius=6, fill="ff050407", outline="30ffffff")
+    for i in range(4, LEVELS, 4):
+        ly = GY + level_y(i)
+        c.line([(GX, ly), (GX + GW, ly)], "18ffffff", 1.0)
+    axis = lambda f: GX + GW * math.log(f / F_LO) / math.log(F_HI / F_LO)
+    for f in (50, 100, 200, 500, 1000, 2000, 5000, 10000):
+        c.line([(axis(f), GY), (axis(f), GY + GH)], "14ffffff", 1.0)
+    for f, lab in [(20, "20"), (50, "50"), (100, "100"), (200, "200"), (500, "500"), (1000, "1k"), (2000, "2k"),
+                   (5000, "5k"), (10000, "10k"), (20000, "20k")]:
+        anchor = "la" if f == 20 else ("ra" if f == 20000 else "ma")
+        c.text(lab, axis(f), GY + GH + 8, 22, MUTED, "Regular", anchor)
+    # legend
+    ly = GY + GH + 50
+    c.rect((GX, ly + 4, 26, 18), LIT_A)
+    c.text("Target", GX + 36, ly, 22, INK)
+    c.rect((GX + 150, ly + 4, 26, 18), "00000000")
+    c.line([(GX + 150, ly + 6), (GX + 176, ly + 6)], GHOST, 2.0)
+    c.line([(GX + 150, ly + 6), (GX + 150, ly + 22)], A.with_alpha(GHOST, 120), 1.0)
+    c.line([(GX + 176, ly + 6), (GX + 176, ly + 22)], A.with_alpha(GHOST, 120), 1.0)
+    c.text("before ducking", GX + 186, ly, 22, INK)
+    c.line([(GX + 380, ly + 13), (GX + 406, ly + 13)], KEYC, 4.0, glow=3.0)
+    c.text("Key", GX + 416, ly, 22, INK)
+    c.text("bars light up inside Low..High", GX + GW, ly, 22, MUTED, "Regular", "ra")
+    c.save(path)
+
+
+def ruler_strip(path, low_side, frames_n=48):
+    frames = []
+    for k in range(frames_n):
+        x = k / (frames_n - 1) * RW
+        c = A.Canvas(RW, RH)
+        if low_side and x > 0.5:
+            c.rect((0, 0, x, RH), "e0060509")
+        if not low_side and x < RW - 0.5:
+            c.rect((x, 0, RW - x, RH), "e0060509")
+        hx = min(max(x, 2), RW - 2)
+        c.line([(hx, 0), (hx, RH)], INK, 3.0, glow=4.0, glow_colour=PINK)
+        tip = hx + 12 if low_side else hx - 12
+        c.polygon([(hx, 0), (tip, 0), (hx, 12)], fill=INK)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+def bar_strip(path):
+    """Target after ducking: frames 0..23 grey (outside the band), 24..47 lit (inside Low..High)."""
+    frames = []
+    for lit in (False, True):
+        for i in range(LEVELS):
+            c = A.Canvas(BAR_W, GH)
+            if i > 0:
+                top = level_y(i)
+                if lit:
+                    c.gradient(LIT_B, LIT_A, rect=(5, top, BAR_W - 10, GH - top))
+                else:
+                    c.rect((5, top, BAR_W - 10, GH - top), DIM)
+            frames.append(c)
+    A.film_strip(frames, path)
+
+
+def ghost_strip(path):
+    """Target before ducking: an outline cap; where ducking cuts, it floats above the bar."""
+    frames = []
+    for i in range(LEVELS):
+        c = A.Canvas(BAR_W, GH)
+        if i > 0:
+            top = level_y(i)
+            c.line([(4, top), (BAR_W - 4, top)], GHOST, 2.5)
+            c.line([(4, top), (4, GH)], A.with_alpha(GHOST, 90), 1.0)
+            c.line([(BAR_W - 4, top), (BAR_W - 4, GH)], A.with_alpha(GHOST, 90), 1.0)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+def key_strip_bands(path):
+    frames = []
+    for i in range(LEVELS):
+        c = A.Canvas(BAR_W, GH)
+        if i > 0:
+            top = level_y(i)
+            c.line([(2, top), (BAR_W - 2, top)], KEYC, 5.0, glow=4.0)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for old in ("page_duck.png", "page_dyn.png"):
@@ -179,6 +308,12 @@ def main():
     meter_strip(os.path.join(OUT, "cut_strip.png"), CW, CH, CUT_A, CUT_B)
     status_strip(os.path.join(OUT, "status_strip.png"))
     source_panel(os.path.join(OUT, "source_panel.png"))
+    spectrum_page(os.path.join(OUT, "page_spectrum.png"))
+    ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
+    ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
+    bar_strip(os.path.join(OUT, "spec_out.png"))
+    ghost_strip(os.path.join(OUT, "spec_in.png"))
+    key_strip_bands(os.path.join(OUT, "spec_key.png"))
     for name in sorted(os.listdir(OUT)):
         print("  assets/" + name)
 
