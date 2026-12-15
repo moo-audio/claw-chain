@@ -1,4 +1,4 @@
-// spectrum.h - a small FFT band analyzer for the on-screen spectrum of Moo Mother Ducker Pro.
+// spectrum.h - a small FFT band analyzer for the on-screen spectrum of Ducker Pro.
 //
 // SPDX-License-Identifier: MIT
 //

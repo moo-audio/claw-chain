@@ -1,5 +1,5 @@
 {
-  "name": "Moo Mother Ducker Pro",
+  "name": "Ducker Pro",
   "manufacturer": "Moo",
   "version": "1.0.0",
   "sdk-version": "1.2",
@@ -9,7 +9,7 @@
   "numInputs": 2,
   "numOutputs": 2,
   "category": "Effect",
-  "shortName": "MooDucker",
+  "shortName": "DuckerPro",
   "knobs": [
     {
       "parameter": 1,
@@ -38,8 +38,8 @@
       "label": "Mode"
     }
   ],
-  "file32": "VST/moo-mother-ducker-pro-arm32.so",
-  "file64": "VST/moo-mother-ducker-pro-arm64.so",
+  "file32": "VST/ducker-pro-arm32.so",
+  "file64": "VST/ducker-pro-arm64.so",
   "description": "Band-limited spacer/ducker: a Source instance on the key track ducks only the Low..High band of every Target instance on the same link.",
   "author": "Moo",
   "url": "",

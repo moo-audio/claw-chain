@@ -1,4 +1,4 @@
-# Moo Mother Ducker Pro
+# Ducker Pro
 
 **Band-limited sidechain ducker ("spacer") for Akai MPC, by Moo.**
 Put it on two tracks: the key track in **Source** mode, the track that should make room in **Target** mode.
@@ -109,7 +109,7 @@ Hat Hole, Full Pump, Gentle Glue.
 
 ## Быстрый старт на MPC
 
-1. Трек с киком → Insert FX → External Plugins → **Moo Mother Ducker Pro** → Mode: **Source**, Link 1.
+1. Трек с киком → Insert FX → External Plugins → **Ducker Pro** → Mode: **Source**, Link 1.
 2. Трек с басом → тот же плагин → Mode: **Target**, Link 1. Статус должен стать **LINKED**.
 3. Пресет **Kick vs Bass** (Low 30 Гц, High 220 Гц) — бас уступает место кику.
 4. **Listen: Band** — слышно, какую часть баса вы подавляете; **Listen: Key** — что слышит детектор.
@@ -120,8 +120,8 @@ Hat Hole, Full Pump, Gentle Glue.
 ## Сборка
 
 ```
-git clone --recurse-submodules https://github.com/<you>/moo-mother-ducker-pro.git
-cd moo-mother-ducker-pro
+git clone --recurse-submodules https://github.com/<you>/ducker-pro.git
+cd ducker-pro
 ```
 
 Windows (PowerShell):
@@ -140,7 +140,7 @@ macOS / Linux:
 32/64-bit MPC и для MPC desktop (Windows x64/ARM64, macOS Intel/Apple Silicon), прогоняет симулятор хоста SDK
 и двухинстансный тест линка (`tests/link_test.cpp`).
 
-Результат: `build/Moo - VST - Moo Mother Ducker Pro/` — эту папку копируют в `VST2 Plugins`.
+Результат: `build/Moo - VST - Ducker Pro/` — эту папку копируют в `VST2 Plugins`.
 
 Картинки экрана рисует `art.py` (нужен Pillow: `pip install Pillow`); PNG уже лежат в `assets/`, для сборки
 они не перерисовываются.
@@ -156,12 +156,12 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
    ```powershell
    .\scripts\build.ps1 -Install
    ```
-   Плагин попадёт в `Документы\MPC 3\VST2 Plugins\Moo - VST - Moo Mother Ducker Pro`.
+   Плагин попадёт в `Документы\MPC 3\VST2 Plugins\Moo - VST - Ducker Pro`.
    (Вручную: скопировать папку из `build\` туда же.)
 2. Если MPC 3 открыт: **Tools > Rescan 'External' Plugins**. Если закрыт — плагин появится при следующем запуске.
    В desktop переключателя External Plugin Support нет, плагины видны всегда.
 3. Создайте две дорожки: на одной кик/лупа барабанов, на другой бас или пэд.
-4. На первой: Insert → **External Plugins → Moo Mother Ducker Pro**, Mode **Source**.
+4. На первой: Insert → **External Plugins → Ducker Pro**, Mode **Source**.
    На второй: тот же плагин, Mode **Target**, Link тот же. Статус → **LINKED**, на CUT видно подавление.
 5. Проверьте Listen: Band / Key, пресеты, сохранение и повторное открытие проекта.
 6. После пересборки: на Windows загруженную DLL заменить нельзя — закройте проект (или MPC 3),

@@ -1,4 +1,4 @@
-// Moo Mother Ducker Pro - band-limited "spacer" ducker for the MPC, by Moo.
+// Ducker Pro - band-limited "spacer" ducker for the MPC, by Moo.
 //
 // SPDX-License-Identifier: MIT
 //
@@ -8,8 +8,8 @@
 // The MPC gives an insert effect exactly two inputs: there is no sidechain bus.
 // So the plugin is used TWICE, as two instances of the same plugin:
 //
-//   track with the KEY sound (kick, vocal...)   -> Moo Mother Ducker Pro, Mode = Source
-//   track that should MAKE ROOM (bass, pad...)   -> Moo Mother Ducker Pro, Mode = Target
+//   track with the KEY sound (kick, vocal...)   -> Ducker Pro, Mode = Source
+//   track that should MAKE ROOM (bass, pad...)   -> Ducker Pro, Mode = Target
 //
 // Both instances run inside the same MPC process and share one small piece of
 // memory (the "link"). The Source instance copies its audio (mono) into a ring
@@ -145,13 +145,13 @@ struct Splitter
 
 } // namespace
 
-class MooMotherDuckerPro : public mpc::Plugin
+class DuckerPro : public mpc::Plugin
 {
 public:
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo i;
-        i.name = "Moo Mother Ducker Pro";
+        i.name = "Ducker Pro";
         i.vendor = "Moo";
         i.uniqueId = MPC_FOURCC('M', 'N', 'C', 'u');   // == "uid" in plugin.json
         i.version = 1000;
@@ -162,7 +162,7 @@ public:
         return i;
     }
 
-    MooMotherDuckerPro() : mpc::Plugin(makeInfo())
+    DuckerPro() : mpc::Plugin(makeInfo())
     {
         using namespace mpc;
         addParam(floatParam("output",  "Output",    -24.0f, 12.0f, 0.0f, "dB", 1));
@@ -190,7 +190,7 @@ public:
                 std::snprintf(name, sizeof(name), "%s %d", groups[g][1], b + 1);
                 addParam(intParam(id, name, 0, g == 2 ? 2 * kSpecLevels - 1 : kSpecLevels - 1, 0));
             }
-        if (numParams() != kNumParams) mpc::log("MooMotherDuckerPro: parameter count mismatch");
+        if (numParams() != kNumParams) mpc::log("DuckerPro: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         ringIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         ringOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
@@ -221,7 +221,7 @@ public:
                                  {kAttack, 15}, {kRelease, 300}});
     }
 
-    ~MooMotherDuckerPro() override { releaseLink(); }
+    ~DuckerPro() override { releaseLink(); }
 
     void prepare(double sampleRate, int /*maxBlockSize*/) override
     {
@@ -591,4 +591,4 @@ private:
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;
 };
 
-MPC_PLUGIN_ENTRY(MooMotherDuckerPro)
+MPC_PLUGIN_ENTRY(DuckerPro)
