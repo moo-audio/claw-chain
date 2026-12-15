@@ -17,10 +17,11 @@ One touch page: three Q-Link columns of controls (Setup, Band, Dynamics) and a d
 Second page, SPECTRUM: the Band controls and a live 16-band analyzer.
   page_spectrum.png  background: grid, frequency labels, legend
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer       (follow Low / High)
+  ruler_source.png   static: covers the ruler in Source mode
   spec_out.png       64 frames: a band's bar, target after ducking; 0-31 grey, 32-63 lit inside Low..High
-  spec_in.png        32 frames: a band's outline cap, target before ducking
-  spec_key.png       32 frames: a band's key line
-  The three spec_* strips are shared by all 16 band columns (one file each), each column following its own
+  spec_in.png        32 frames: inside the band, a red column up to the level before ducking (the cut zone)
+  spec_key.png       32 frames: a band's key line (Source mode)
+  The three spec_* strips are shared by all 32 band columns (one file each), each column following its own
   parameter ("Out n", "In n", "Key n").
 The two masks over the lit band leave exactly Low..High lit: that is the ducked band, as on a spectrum ducker.
 Each strip is kept under ~12 MB decoded (w x h x 4 x frames), the SDK's limit for MPC memory.
@@ -178,11 +179,11 @@ def source_panel(path):
 SPEC = A.span_rect(1, 3)                    # x 333, y 35, 938 x 579
 RX, RY, RW, RH = 352, 56, 900, 40           # ruler with the Low / High band edges
 GX, GY, GW, GH = 352, 104, 900, 392         # bar area
-NB, LEVELS = 16, 32                         # bands, level steps (must match the plugin)
-BAR_W = 56                                  # each band picture is 56 px wide at x = GX + round(b * GW / NB)
+NB, LEVELS = 32, 32                         # bands, level steps (must match the plugin)
+BAR_W = 28                                  # each band picture is 28 px wide at x = GX + round(b * GW / NB)
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
 DIM = "ff5a5262"                            # target after ducking, outside the band
-GHOST = "ffe8e0ec"                          # target before ducking (outline)
+CUT = "ffff2d55"                            # the part of the band the key cuts away
 KEYC = "ff5cf0b4"                           # key
 
 
@@ -224,16 +225,15 @@ def spectrum_page(path):
         c.text(lab, axis(f), GY + GH + 8, 22, MUTED, "Regular", anchor)
     # legend
     ly = GY + GH + 50
-    c.rect((GX, ly + 4, 26, 18), LIT_A)
-    c.text("Target", GX + 36, ly, 22, INK)
-    c.rect((GX + 150, ly + 4, 26, 18), "00000000")
-    c.line([(GX + 150, ly + 6), (GX + 176, ly + 6)], GHOST, 2.0)
-    c.line([(GX + 150, ly + 6), (GX + 150, ly + 22)], A.with_alpha(GHOST, 120), 1.0)
-    c.line([(GX + 176, ly + 6), (GX + 176, ly + 22)], A.with_alpha(GHOST, 120), 1.0)
-    c.text("before ducking", GX + 186, ly, 22, INK)
-    c.line([(GX + 380, ly + 13), (GX + 406, ly + 13)], KEYC, 4.0, glow=3.0)
-    c.text("Key", GX + 416, ly, 22, INK)
-    c.text("bars light up inside Low..High", GX + GW, ly, 22, MUTED, "Regular", "ra")
+    c.gradient(LIT_B, LIT_A, rect=(GX, ly + 4, 26, 18))
+    c.text("In band", GX + 36, ly, 22, INK)
+    c.rect((GX + 160, ly + 4, 26, 18), DIM)
+    c.text("Outside", GX + 196, ly, 22, INK)
+    c.rect((GX + 320, ly + 4, 26, 18), A.with_alpha(CUT, 150))
+    c.line([(GX + 320, ly + 5), (GX + 346, ly + 5)], CUT, 3.0)
+    c.text("Cut by the key", GX + 356, ly, 22, INK)
+    c.line([(GX + 560, ly + 13), (GX + 586, ly + 13)], KEYC, 4.0, glow=3.0)
+    c.text("Key (Source mode)", GX + 596, ly, 22, INK)
     c.save(path)
 
 
@@ -254,6 +254,14 @@ def ruler_strip(path, low_side, frames_n=48):
     A.film_strip(frames, path)
 
 
+def ruler_source(path):
+    """Covers the ruler in Source mode: a Source has no band, it only sends its sound."""
+    c = A.Canvas(RW, RH)
+    c.rect((0, 0, RW, RH), "ff0b090e")
+    c.text("SOURCE  -  the key's own spectrum, sent to every Target on this Link", RW / 2, 7, 22, MUTED, "Regular", "ma")
+    c.save(path)
+
+
 def bar_strip(path):
     """Target after ducking: frames 0..31 grey (outside the band), 32..63 lit (inside Low..High)."""
     frames = []
@@ -263,23 +271,23 @@ def bar_strip(path):
             if i > 0:
                 top = level_y(i)
                 if lit:
-                    c.gradient(LIT_B, LIT_A, rect=(5, top, BAR_W - 10, GH - top))
+                    c.gradient(LIT_B, LIT_A, rect=(3, top, BAR_W - 6, GH - top))
                 else:
-                    c.rect((5, top, BAR_W - 10, GH - top), DIM)
+                    c.rect((3, top, BAR_W - 6, GH - top), DIM)
             frames.append(c)
     A.film_strip(frames, path)
 
 
 def ghost_strip(path):
-    """Target before ducking: an outline cap; where ducking cuts, it floats above the bar."""
+    """Inside the band, the level BEFORE ducking: a red column with a bright cap. The bar (level after ducking) is
+    drawn over it, so the red part left visible is exactly what the key cut away."""
     frames = []
     for i in range(LEVELS):
         c = A.Canvas(BAR_W, GH)
         if i > 0:
             top = level_y(i)
-            c.line([(4, top), (BAR_W - 4, top)], GHOST, 2.5)
-            c.line([(4, top), (4, GH)], A.with_alpha(GHOST, 90), 1.0)
-            c.line([(BAR_W - 4, top), (BAR_W - 4, GH)], A.with_alpha(GHOST, 90), 1.0)
+            c.rect((3, top, BAR_W - 6, GH - top), A.with_alpha(CUT, 170))
+            c.line([(3, top + 1), (BAR_W - 3, top + 1)], CUT, 3.0, glow=3.0)
         frames.append(c)
     A.film_strip(frames, path)
 
@@ -290,7 +298,7 @@ def key_strip_bands(path):
         c = A.Canvas(BAR_W, GH)
         if i > 0:
             top = level_y(i)
-            c.line([(2, top), (BAR_W - 2, top)], KEYC, 5.0, glow=4.0)
+            c.line([(2, top), (BAR_W - 2, top)], KEYC, 4.0, glow=3.0)
         frames.append(c)
     A.film_strip(frames, path)
 
@@ -311,6 +319,7 @@ def main():
     spectrum_page(os.path.join(OUT, "page_spectrum.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
     ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
+    ruler_source(os.path.join(OUT, "ruler_source.png"))
     bar_strip(os.path.join(OUT, "spec_out.png"))
     ghost_strip(os.path.join(OUT, "spec_in.png"))
     key_strip_bands(os.path.join(OUT, "spec_key.png"))

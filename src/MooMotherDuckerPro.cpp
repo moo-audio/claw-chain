@@ -37,9 +37,11 @@
 // Live spectrum (page SPECTRUM): 25 times a second the plugin copies the newest
 // 1024 samples of the key, its input and its output at the same moment and runs
 // an FFT of each (spread over a few audio blocks) and publishes 16 log bands of each as read-only
-// parameters "Key n", "In n", "Out n". Each band column on screen is a picture
-// that follows its parameter, so you see the key, the target before ducking
-// (outline) and after (bars, lit inside Low..High) move together.
+// parameters "Key n", "In n", "Out n" (32 bands). Each band column on screen is
+// a picture that follows its parameter. A Target shows what the key does to it:
+// inside Low..High a lit bar (after ducking) under a red zone up to the level
+// before ducking; outside the band the track as it is. A Source shows its own
+// sound as green key lines.
 //
 // Rules this file follows: nothing allocates, locks or does I/O in process();
 // coefficients are recomputed per block, never per sample; parameter 0
@@ -83,9 +85,12 @@ enum ParamIndex
     kKeyLevel,     // meter: dB, key level in the band (Target) or input level (Source)
     kReduction,    // meter: dB of cut right now
     kStatus,       // meter: No Source / Linked / Sending / Link Busy
-    kSpecKey0,                                            // spectrum: "Key 1".."Key 16", level steps 0..31
-    kSpecIn0  = kSpecKey0 + moo::SpectrumAnalyzer::kBands, // spectrum: "In 1".."In 16", target before ducking
-    kSpecOut0 = kSpecIn0  + moo::SpectrumAnalyzer::kBands, // spectrum: "Out 1".."Out 16", after; +32 = inside Low..High
+    // Spectrum read-outs, 32 bands each, level steps 0..31 (0 = nothing drawn):
+    kSpecKey0,                                            // "Key n": Source only, its own sound (green lines)
+    kSpecIn0  = kSpecKey0 + moo::SpectrumAnalyzer::kBands, // "In n": Target, inside Low..High only: level BEFORE ducking
+                                                           //   (top of the red "cut" zone); 0 outside the band
+    kSpecOut0 = kSpecIn0  + moo::SpectrumAnalyzer::kBands, // "Out n": Target: inside the band the level AFTER ducking
+                                                           //   + 32 (lit bar); outside it the level as it is (grey bar)
     kNumParams = kSpecOut0 + moo::SpectrumAnalyzer::kBands
 };
 
@@ -507,12 +512,30 @@ private:
         specStage_ = 0;
         for (int b = 0; b < kSpecBands; ++b)
         {
+            if (sourceMode)   // a Source shows its own sound as the key; no bars
+            {
+                publishStep(kSpecKey0 + b, level(dbKey_[b]));
+                publishStep(kSpecIn0 + b, 0);
+                publishStep(kSpecOut0 + b, 0);
+                continue;
+            }
+            // A Target shows only what the key does to it: inside Low..High a lit bar (after ducking) under a red
+            // zone up to the level before ducking, i.e. exactly what was cut; outside the band the track as it is.
             const float fc = moo::SpectrumAnalyzer::bandCentre(b);
-            const bool inBand = !sourceMode && fc >= coefLow_ && fc <= coefHigh_;
-            publishStep(kSpecKey0 + b, level(dbKey_[b]));
-            publishStep(kSpecIn0 + b, level(dbIn_[b]));
-            const int out = level(dbOut_[b]);
-            publishStep(kSpecOut0 + b, out + (inBand && out > 0 ? kSpecLevels : 0));
+            const bool inBand = fc >= coefLow_ && fc <= coefHigh_;
+            const int before = level(dbIn_[b]);
+            publishStep(kSpecKey0 + b, 0);
+            if (inBand)
+            {
+                const int after = std::min(level(dbOut_[b]), before);
+                publishStep(kSpecIn0 + b, before);
+                publishStep(kSpecOut0 + b, after > 0 ? after + kSpecLevels : 0);
+            }
+            else
+            {
+                publishStep(kSpecIn0 + b, 0);
+                publishStep(kSpecOut0 + b, before);
+            }
         }
     }
 

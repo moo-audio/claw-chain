@@ -21,7 +21,7 @@ class SpectrumAnalyzer
 {
 public:
     static constexpr int kN = 1024;   // 23 ms at 44.1 kHz: short, so the picture follows the sound in time
-    static constexpr int kBands = 16;
+    static constexpr int kBands = 32;   // 1/3.2 octave each
     static constexpr float kFLo = 20.0f, kFHi = 20000.0f;
 
     // Centre frequency of band b (geometric mean of its edges).
@@ -56,8 +56,12 @@ public:
             int lo = (int)std::ceil(f0 / df), hi = (int)std::ceil(f1 / df);
             if (lo < 1) lo = 1;
             if (hi > kN / 2) hi = kN / 2;
-            if (hi <= lo) { hi = lo + 1; if (hi > kN / 2) { hi = kN / 2; lo = hi - 1; } }
             binLo_[b] = lo; binHi_[b] = hi;
+            // A band narrower than the bin spacing (the lows) holds no bin: read it between the two nearest bins
+            // at its centre frequency instead, so neighbouring low bands do not all copy the same bin.
+            const double pos = std::fmax(1.0, std::fmin(bandCentre(b) / df, kN / 2 - 1.001));
+            interpK_[b] = hi <= lo ? (int)pos : -1;
+            interpT_[b] = (float)(pos - std::floor(pos));
             tilt_[b] = 3.0f * std::log2(bandCentre(b) / 1000.0f);
         }
         // Hann: coherent gain 0.5 (a sine of amplitude A peaks at A*N/4), noise bandwidth 1.5 bins.
@@ -106,7 +110,14 @@ public:
         for (int b = 0; b < kBands; ++b)
         {
             float p = 0.0f;
-            for (int k = binLo_[b]; k < binHi_[b]; ++k) p += re_[(size_t)k] * re_[(size_t)k] + im_[(size_t)k] * im_[(size_t)k];
+            if (interpK_[b] >= 0)
+            {
+                const size_t k = (size_t)interpK_[b];
+                const float p0 = re_[k] * re_[k] + im_[k] * im_[k], p1 = re_[k + 1] * re_[k + 1] + im_[k + 1] * im_[k + 1];
+                p = 1.5f * (p0 + (p1 - p0) * interpT_[b]);   // x1.5: one bin of a Hann-windowed sine, scaled like a sum
+            }
+            else
+                for (int k = binLo_[b]; k < binHi_[b]; ++k) p += re_[(size_t)k] * re_[(size_t)k] + im_[(size_t)k] * im_[(size_t)k];
             outDb[b] = 10.0f * std::log10(p * norm_ + 1.0e-12f) + tilt_[b];
         }
     }
@@ -114,7 +125,8 @@ public:
 private:
     std::vector<float> window_, re_, im_, cos_, sin_;
     std::vector<int> bitrev_;
-    int binLo_[kBands] = {}, binHi_[kBands] = {};
+    int binLo_[kBands] = {}, binHi_[kBands] = {}, interpK_[kBands] = {};
+    float interpT_[kBands] = {};
     float tilt_[kBands] = {};
     float norm_ = 1.0f;
     int len_ = kN * 2;

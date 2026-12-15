@@ -161,21 +161,24 @@ int main(int argc, char** argv)
             frame += kBlock;
             if (frame + kBlock >= stopFrame && frame < stopFrame)
             {
-                // 2b. while the key plays, the live spectrum shows it in the right bands: the key (60 Hz) lights
-                //     band 3 (47-73 Hz), not band 12; the target (100 Hz) is in band 4 (73-112 Hz) before ("In")
-                //     and after ("Out") ducking, and "Out" is marked as inside Low..High (+32).
-                auto lvl = [&](int idx, float range) { return (int)std::lround(tgt.e->getParameter(tgt.e, idx) * range); };
-                const int key3 = lvl(15 + 2, 31), key12 = lvl(15 + 11, 31), in4 = lvl(31 + 3, 31), in12 = lvl(31 + 11, 31);
-                const int out4 = lvl(47 + 3, 63);
-                const bool ok = key3 > key12 + 6 && in4 > in12 + 6 && out4 >= 32;
-                std::printf("%s  %-58s key3 %d key12 %d in4 %d in12 %d out4 %d\n", ok ? "PASS" : "FAIL",
-                            "spectrum: key, in and out land in the right bands", key3, key12, in4, in12, out4);
+                // 2b. while the key plays, the live spectrum (32 bands, indices: Key 15.., In 47.., Out 79..):
+                //   Target: no key lines; band 8 (92-114 Hz, the 100 Hz target, inside Low..High 30-200 Hz) shows a
+                //           lit bar (Out >= 32) BELOW the level before ducking (In): the red cut zone is visible.
+                //   Source: its own key (60 Hz) lights band 6 (55-68 Hz), not band 24.
+                auto lv = [&](AEffect* e, int idx, float range) { return (int)std::lround(e->getParameter(e, idx) * range); };
+                int keySum = 0;
+                for (int b = 0; b < 32; ++b) keySum += lv(tgt.e, 15 + b, 31);
+                const int in8 = lv(tgt.e, 47 + 7, 31), out8 = lv(tgt.e, 79 + 7, 63);
+                const int src6 = lv(src.e, 15 + 5, 31), src24 = lv(src.e, 15 + 23, 31);
+                const bool ok = keySum == 0 && out8 >= 32 && in8 > 0 && out8 - 32 < in8 - 2 && src6 > src24 + 6;
+                std::printf("%s  %-58s tgt key %d in8 %d out8 %d | src key6 %d key24 %d\n", ok ? "PASS" : "FAIL",
+                            "spectrum: cut zone in band, no key lines on Target", keySum, in8, out8, src6, src24);
                 if (!ok) ++fails;
             }
             if (frame > stopFrame && clearFrame < 0)
             {
-                bool clear = tgt.e->getParameter(tgt.e, 12) == 0.0f;   // Key Level at the floor
-                for (int b = 0; b < 16; ++b) clear = clear && tgt.e->getParameter(tgt.e, 15 + b) == 0.0f;
+                bool clear = tgt.e->getParameter(tgt.e, 12) == 0.0f;   // Target's KEY meter at the floor
+                for (int b = 0; b < 32; ++b) clear = clear && src.e->getParameter(src.e, 15 + b) == 0.0f;   // Source's key spectrum
                 if (clear) clearFrame = frame;
             }
         }
@@ -188,6 +191,13 @@ int main(int argc, char** argv)
     // 3. out of band
     r = runPair(src, tgt, 3000.0, false);
     check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 1.0, "out of band (3 kHz): within 1 dB", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    {   // ...and on screen band 24 (2.6-3.3 kHz) is a grey bar as it is (Out 1..31), with no cut zone (In 0)
+        const int in24 = (int)std::lround(tgt.e->getParameter(tgt.e, 47 + 23) * 31);
+        const int out24 = (int)std::lround(tgt.e->getParameter(tgt.e, 79 + 23) * 63);
+        const bool ok = in24 == 0 && out24 > 0 && out24 < 32;
+        std::printf("%s  %-58s in24 %d out24 %d\n", ok ? "PASS" : "FAIL", "spectrum: outside the band drawn as it is", in24, out24);
+        if (!ok) ++fails;
+    }
 
     // 4. host processes the target first
     r = runPair(src, tgt, 100.0, true);
