@@ -1,0 +1,166 @@
+// link_test.cpp - loads the built plugin library ONCE and runs two instances of it, the way the MPC does when the
+// plugin sits on two tracks: one in Mode Source (the key), one in Mode Target (ducked). Checks that:
+//   1. a Target with no Source is transparent,
+//   2. the key ducks the target INSIDE the Low..High band,
+//   3. the target is left alone OUTSIDE the band,
+//   4. it works whichever instance the host processes first,
+//   5. a different Link number does not duck.
+//
+//   build:  zig c++ -std=c++17 -O2 -I<sdk>/framework tests/link_test.cpp -o build/link_test(.exe)
+//   run:    build/link_test build/native/moo-mother-ducker-pro.(dll|so|dylib)
+//
+// SPDX-License-Identifier: MIT
+
+#include "mpc_vst2_abi.h"
+
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+#if defined(_WIN32)
+#include <windows.h>
+static void* openLib(const char* p) { return (void*)LoadLibraryA(p); }
+static void* sym(void* h, const char* n) { return (void*)GetProcAddress((HMODULE)h, n); }
+#else
+#include <dlfcn.h>
+static void* openLib(const char* p) { return dlopen(p, RTLD_NOW); }
+static void* sym(void* h, const char* n) { return dlsym(h, n); }
+#endif
+
+static VstIntPtr host(AEffect*, VstInt32 op, VstInt32, VstIntPtr, void*, float)
+{
+    if (op == 1 /* audioMasterVersion */) return 2400;
+    return 0;
+}
+
+typedef AEffect* (*EntryProc)(audioMasterCallback);
+
+enum { kAmount = 1, kMaxCut = 2, kThreshold = 3, kLow = 4, kHigh = 5, kAttack = 6, kRelease = 7, kMode = 9, kLink = 10 };
+static const double kSr = 44100.0, kPi = 3.14159265358979;
+static const int kBlock = 128;
+
+static float logNorm(float v, float lo, float hi) { return std::log(v / lo) / std::log(hi / lo); }
+
+struct Inst
+{
+    AEffect* e = nullptr;
+    std::vector<float> l, r;
+    void open(EntryProc entry)
+    {
+        e = entry(host);
+        e->dispatcher(e, effOpen, 0, 0, nullptr, 0);
+        e->dispatcher(e, effSetSampleRate, 0, 0, nullptr, (float)kSr);
+        e->dispatcher(e, effSetBlockSize, 0, kBlock, nullptr, 0);
+        e->dispatcher(e, effMainsChanged, 0, 1, nullptr, 0);
+        e->dispatcher(e, effStartProcess, 0, 0, nullptr, 0);
+        l.assign(kBlock, 0.0f); r.assign(kBlock, 0.0f);
+    }
+    void run()   // in place, like the MPC
+    {
+        float* io[2] = { l.data(), r.data() };
+        e->processReplacing(e, io, io, kBlock);
+    }
+    void close() { e->dispatcher(e, effMainsChanged, 0, 0, nullptr, 0); e->dispatcher(e, effClose, 0, 0, nullptr, 0); }
+};
+
+// Key: 60 Hz "kick" bursts, 0.15 s on / 0.35 s off. Returns whether the key is sounding at time t.
+static bool keyOn(double t) { return std::fmod(t, 0.5) < 0.15; }
+
+struct Result { double rmsKeyOn, rmsKeyOff; };
+
+// Runs source+target for `seconds`; the target hears a sine at targetHz. Measures target output RMS while the
+// key sounds (skipping the first 30 ms of each burst for the attack) and while it is silent (skipping 200 ms of release).
+static Result runPair(Inst& src, Inst& tgt, double targetHz, bool targetFirst, double seconds = 3.0)
+{
+    double sOn = 0, sOff = 0; long nOn = 0, nOff = 0;
+    long frame = 0;
+    const long total = (long)(seconds * kSr);
+    while (frame < total)
+    {
+        for (int i = 0; i < kBlock; ++i)
+        {
+            const double t = (frame + i) / kSr;
+            const float k = keyOn(t) ? (float)(0.8 * std::sin(2 * kPi * 60.0 * t)) : 0.0f;
+            src.l[i] = src.r[i] = k;
+            tgt.l[i] = tgt.r[i] = (float)(0.5 * std::sin(2 * kPi * targetHz * t));
+        }
+        if (targetFirst) { tgt.run(); src.run(); } else { src.run(); tgt.run(); }
+        for (int i = 0; i < kBlock; ++i)
+        {
+            const double t = (frame + i) / kSr;
+            if (t < 0.5) continue;   // settle
+            const double ph = std::fmod(t, 0.5);
+            const double y = tgt.l[i];
+            if (ph > 0.03 && ph < 0.15) { sOn += y * y; ++nOn; }
+            else if (ph > 0.40) { sOff += y * y; ++nOff; }
+        }
+        frame += kBlock;
+    }
+    return { std::sqrt(sOn / (nOn ? nOn : 1)), std::sqrt(sOff / (nOff ? nOff : 1)) };
+}
+
+static double db(double x) { return 20.0 * std::log10(x > 1e-9 ? x : 1e-9); }
+
+int main(int argc, char** argv)
+{
+    if (argc < 2) { std::fprintf(stderr, "usage: link_test <plugin library>\n"); return 2; }
+    void* lib = openLib(argv[1]);
+    if (!lib) { std::fprintf(stderr, "cannot load %s\n", argv[1]); return 2; }
+    EntryProc entry = (EntryProc)sym(lib, "VSTPluginMain");
+    if (!entry) { std::fprintf(stderr, "no VSTPluginMain\n"); return 2; }
+
+    int fails = 0;
+    auto check = [&](bool ok, const char* what, double a, double b)
+    {
+        std::printf("%s  %-58s on %7.2f dB  off %7.2f dB\n", ok ? "PASS" : "FAIL", what, a, b);
+        if (!ok) ++fails;
+    };
+
+    Inst src, tgt;
+    src.open(entry); tgt.open(entry);
+    // Source on link 1. Target on link 1, band 30..200 Hz, strong settings.
+    src.e->setParameter(src.e, kMode, 1.0f);
+    src.e->setParameter(src.e, kLink, 0.0f);
+    tgt.e->setParameter(tgt.e, kMode, 0.0f);
+    tgt.e->setParameter(tgt.e, kLink, 0.0f);
+    tgt.e->setParameter(tgt.e, kAmount, 1.0f);           // 100 %
+    tgt.e->setParameter(tgt.e, kMaxCut, 0.5f);           // 12 dB
+    tgt.e->setParameter(tgt.e, kThreshold, 0.5f);        // -30 dB
+    tgt.e->setParameter(tgt.e, kLow, logNorm(30.0f, 20.0f, 20000.0f));
+    tgt.e->setParameter(tgt.e, kHigh, logNorm(200.0f, 20.0f, 20000.0f));
+    tgt.e->setParameter(tgt.e, kAttack, logNorm(1.0f, 0.5f, 100.0f));
+    tgt.e->setParameter(tgt.e, kRelease, logNorm(60.0f, 10.0f, 1000.0f));
+
+    const double ref = db(0.5 / std::sqrt(2.0));
+
+    // 1. no source: change the source to link 8 so link 1 has no writer
+    src.e->setParameter(src.e, kLink, 1.0f);
+    Result r = runPair(src, tgt, 100.0, false);
+    check(std::fabs(db(r.rmsKeyOn) - ref) < 0.5 && std::fabs(db(r.rmsKeyOff) - ref) < 0.5,
+          "different link: target untouched (100 Hz)", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    src.e->setParameter(src.e, kLink, 0.0f);
+
+    // 2. in band
+    r = runPair(src, tgt, 100.0, false);
+    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0 && std::fabs(db(r.rmsKeyOff) - ref) < 1.0,
+          "in band (100 Hz): ducked >9 dB while key sounds, back after", db(r.rmsKeyOn), db(r.rmsKeyOff));
+
+    // 3. out of band
+    r = runPair(src, tgt, 3000.0, false);
+    check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 1.0, "out of band (3 kHz): within 1 dB", db(r.rmsKeyOn), db(r.rmsKeyOff));
+
+    // 4. host processes the target first
+    r = runPair(src, tgt, 100.0, true);
+    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0, "in band, target processed before source", db(r.rmsKeyOn), db(r.rmsKeyOff));
+
+    // 5. source removed: target recovers to unity
+    src.close();
+    Inst idle; idle.open(entry);    // keeps the library busy like other tracks would
+    r = runPair(idle, tgt, 100.0, false, 1.5);
+    check(std::fabs(db(r.rmsKeyOn) - ref) < 0.5, "source removed: target back to unity", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    idle.close();
+    tgt.close();
+
+    std::printf("\nResult: %s (%d failure%s)\n", fails ? "FAIL" : "PASS", fails, fails == 1 ? "" : "s");
+    return fails ? 1 : 0;
+}

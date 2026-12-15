@@ -1,0 +1,47 @@
+{
+  "name": "Moo Mother Ducker Pro",
+  "manufacturer": "Moo",
+  "version": "1.0.0",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "MNCu",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "MooDucker",
+  "knobs": [
+    {
+      "parameter": 1,
+      "label": "Amount"
+    },
+    {
+      "parameter": 4,
+      "label": "Low"
+    },
+    {
+      "parameter": 5,
+      "label": "High"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 2,
+      "label": "Max Cut"
+    },
+    {
+      "parameter": 7,
+      "label": "Release"
+    },
+    {
+      "parameter": 9,
+      "label": "Mode"
+    }
+  ],
+  "file32": "VST/moo-mother-ducker-pro-arm32.so",
+  "file64": "VST/moo-mother-ducker-pro-arm64.so",
+  "description": "Band-limited spacer/ducker: a Source instance on the key track ducks only the Low..High band of every Target instance on the same link.",
+  "author": "Moo",
+  "url": "",
+  "license": "MIT"
+}
