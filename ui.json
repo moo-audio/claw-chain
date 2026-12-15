@@ -205,7 +205,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 1",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -214,7 +214,7 @@
           "w": 56,
           "h": 392,
           "param": "In 1",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -223,7 +223,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 1",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -232,7 +232,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 2",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -241,7 +241,7 @@
           "w": 56,
           "h": 392,
           "param": "In 2",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -250,7 +250,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 2",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -259,7 +259,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 3",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -268,7 +268,7 @@
           "w": 56,
           "h": 392,
           "param": "In 3",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -277,7 +277,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 3",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -286,7 +286,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 4",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -295,7 +295,7 @@
           "w": 56,
           "h": 392,
           "param": "In 4",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -304,7 +304,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 4",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -313,7 +313,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 5",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -322,7 +322,7 @@
           "w": 56,
           "h": 392,
           "param": "In 5",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -331,7 +331,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 5",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -340,7 +340,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 6",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -349,7 +349,7 @@
           "w": 56,
           "h": 392,
           "param": "In 6",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -358,7 +358,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 6",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -367,7 +367,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 7",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -376,7 +376,7 @@
           "w": 56,
           "h": 392,
           "param": "In 7",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -385,7 +385,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 7",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -394,7 +394,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 8",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -403,7 +403,7 @@
           "w": 56,
           "h": 392,
           "param": "In 8",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -412,7 +412,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 8",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -421,7 +421,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 9",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -430,7 +430,7 @@
           "w": 56,
           "h": 392,
           "param": "In 9",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -439,7 +439,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 9",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -448,7 +448,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 10",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -457,7 +457,7 @@
           "w": 56,
           "h": 392,
           "param": "In 10",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -466,7 +466,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 10",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -475,7 +475,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 11",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -484,7 +484,7 @@
           "w": 56,
           "h": 392,
           "param": "In 11",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -493,7 +493,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 11",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -502,7 +502,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 12",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -511,7 +511,7 @@
           "w": 56,
           "h": 392,
           "param": "In 12",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -520,7 +520,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 12",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -529,7 +529,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 13",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -538,7 +538,7 @@
           "w": 56,
           "h": 392,
           "param": "In 13",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -547,7 +547,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 13",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -556,7 +556,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 14",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -565,7 +565,7 @@
           "w": 56,
           "h": 392,
           "param": "In 14",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -574,7 +574,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 14",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -583,7 +583,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 15",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -592,7 +592,7 @@
           "w": 56,
           "h": 392,
           "param": "In 15",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -601,7 +601,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 15",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_out.png",
@@ -610,7 +610,7 @@
           "w": 56,
           "h": 392,
           "param": "Out 16",
-          "frames": 48
+          "frames": 64
         },
         {
           "image": "spec_in.png",
@@ -619,7 +619,7 @@
           "w": 56,
           "h": 392,
           "param": "In 16",
-          "frames": 24
+          "frames": 32
         },
         {
           "image": "spec_key.png",
@@ -628,7 +628,7 @@
           "w": 56,
           "h": 392,
           "param": "Key 16",
-          "frames": 24
+          "frames": 32
         }
       ],
       "controls": [

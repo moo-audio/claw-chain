@@ -31,12 +31,12 @@
 //
 // Visual feedback on the MPC screen: the band is drawn by pictures that follow
 // Low and High; "Key Level", "Reduction" and "Status" are read-only meter
-// parameters the plugin updates itself ~15 times a second (switch "Meters" Off
+// parameters the plugin updates itself 25 times a second (switch "Meters" Off
 // if your MPC ever records them as automation).
 //
-// Live spectrum (page SPECTRUM): every ~1/15 s the plugin runs a 2048-point FFT
-// of the key, of its own input and of its own output (one FFT per audio block,
-// so the work is spread out) and publishes 16 log bands of each as read-only
+// Live spectrum (page SPECTRUM): 25 times a second the plugin copies the newest
+// 1024 samples of the key, its input and its output at the same moment and runs
+// an FFT of each (spread over a few audio blocks) and publishes 16 log bands of each as read-only
 // parameters "Key n", "In n", "Out n". Each band column on screen is a picture
 // that follows its parameter, so you see the key, the target before ducking
 // (outline) and after (bars, lit inside Low..High) move together.
@@ -83,9 +83,9 @@ enum ParamIndex
     kKeyLevel,     // meter: dB, key level in the band (Target) or input level (Source)
     kReduction,    // meter: dB of cut right now
     kStatus,       // meter: No Source / Linked / Sending / Link Busy
-    kSpecKey0,                                            // spectrum: "Key 1".."Key 16", level steps 0..23
+    kSpecKey0,                                            // spectrum: "Key 1".."Key 16", level steps 0..31
     kSpecIn0  = kSpecKey0 + moo::SpectrumAnalyzer::kBands, // spectrum: "In 1".."In 16", target before ducking
-    kSpecOut0 = kSpecIn0  + moo::SpectrumAnalyzer::kBands, // spectrum: "Out 1".."Out 16", after; +24 = inside Low..High
+    kSpecOut0 = kSpecIn0  + moo::SpectrumAnalyzer::kBands, // spectrum: "Out 1".."Out 16", after; +32 = inside Low..High
     kNumParams = kSpecOut0 + moo::SpectrumAnalyzer::kBands
 };
 
@@ -97,10 +97,10 @@ constexpr float kMeterFloorDb  = -60.0f;
 constexpr float kMeterMaxCutDb = 24.0f;
 
 constexpr int   kSpecBands  = moo::SpectrumAnalyzer::kBands;
-constexpr int   kSpecLevels = 24;         // level steps per band column (0 = nothing drawn)
+constexpr int   kSpecLevels = 32;         // level steps per band column (0 = nothing drawn)
 constexpr float kSpecTopDb  = 0.0f;       // level of the top step (after the +3 dB/oct tilt)
-constexpr float kSpecStepDb = 2.75f;      // dB per step: 23 steps = 63 dB
-constexpr float kSpecFallDb = 4.0f;       // how far a column may fall per update (~60 dB/s), like an analyzer
+constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
+constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 
 // ---------------------------------------------------------------------------
 // The shared link: lives once per loaded library, i.e. once per MPC process,
@@ -189,6 +189,9 @@ public:
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         ringIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         ringOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
+        snapKey_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
+        snapIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
+        snapOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
 
         // Built-in programs: Output..Listen only (see enum). Unlisted values = defaults.
         auto program = [this](const char* name, std::initializer_list<std::pair<int, float>> overrides)
@@ -219,10 +222,13 @@ public:
     {
         sampleRate_ = sampleRate;
         lowHz_ = -1.0f; highHz_ = -1.0f;   // force coefficient update
-        meterInterval_ = (int)(sampleRate / 15.0);
+        meterInterval_ = (int)(sampleRate / kMeterRate);
         analyzer_.prepare(sampleRate);
         ringIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         ringOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
+        snapKey_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
+        snapIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
+        snapOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
     }
 
     void reset() override
@@ -238,8 +244,8 @@ public:
         meterCount_ = 0; meterKeyPeak_ = 0.0f; meterGrMax_ = 0.0f;
         std::fill(ringIn_.begin(), ringIn_.end(), 0.0f);
         std::fill(ringOut_.begin(), ringOut_.end(), 0.0f);
-        specStage_ = 0; fftBusy_ = false;
-        for (int b = 0; b < kSpecBands; ++b) dispKey_[b] = dispIn_[b] = dispOut_[b] = -200.0f;
+        specStage_ = 0;
+        for (int b = 0; b < kSpecBands; ++b) dbKey_[b] = dbIn_[b] = dbOut_[b] = -200.0f;
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -359,10 +365,10 @@ private:
                 const float kb = keyLP_.process(keyHP_.process(k));
                 keyBuf[i - c0] = kb;
                 const float a = std::fabs(kb);
+                keyPeak = std::fmax(keyPeak, a);
                 env_ += (a > env_ ? att : rel) * (a - env_);
             }
             env_ = flushDenormal(env_);
-            keyPeak = std::fmax(keyPeak, env_);
 
             const float envDb = gainToDb(env_, -120.0f);
             const float grDb = mpc::clamp((envDb - thresh) * amount, 0.0f, maxCut);
@@ -453,63 +459,61 @@ private:
         if (getInt(kMeters) == 1 && analyzer_.ready() && specStage_ == 0) specStage_ = 1;   // start a spectrum update
     }
 
-    // Spectrum: FFT of the key, then the input, then the output, 2 butterfly passes per audio block (so no block
-    // does a whole FFT), then publish the 48 columns over 3 blocks. Stages: 1 key, 2 input, 3 output, 4-6 publish.
+    // Spectrum, kMeterRate times a second. The newest kN samples of the key, the input and the output are copied
+    // at the SAME moment (stage 1), so the three pictures show the same instant; then three FFTs run, 5 butterfly
+    // passes per audio block, and all 48 columns are published together. No smoothing or fall-off: a column shows
+    // exactly what was in the last ~23 ms window, so silence shows as nothing.
+    // Stages: 0 idle, 1 snapshot + load key, 2 key FFT, 3 input FFT, 4 output FFT, then publish.
     void spectrumStep(const Link* key, bool sourceMode)
     {
         if (specStage_ == 0) return;
         constexpr uint32_t N = (uint32_t)moo::SpectrumAnalyzer::kN;
-        constexpr int kPassesPerBlock = 2;
-        if (specStage_ >= 4)   // publish one row of 16 per block: 4 key, 5 input, 6 output
-        {
-            for (int b = 0; b < kSpecBands; ++b)
-            {
-                if (specStage_ == 4) publishStep(kSpecKey0 + b, level(dispKey_[b]));
-                else if (specStage_ == 5) publishStep(kSpecIn0 + b, sourceMode ? 0 : level(dispIn_[b]));
-                else
-                {
-                    const float fc = moo::SpectrumAnalyzer::bandCentre(b);
-                    const bool inBand = !sourceMode && fc >= coefLow_ && fc <= coefHigh_;
-                    const int out = sourceMode ? 0 : level(dispOut_[b]);
-                    publishStep(kSpecOut0 + b, out + (inBand && out > 0 ? kSpecLevels : 0));
-                }
-            }
-            specStage_ = specStage_ == 6 ? 0 : specStage_ + 1;
-            return;
-        }
-        if (!fftBusy_)   // load this stage's signal
+        constexpr int kPassesPerBlock = 5;
+        if (specStage_ == 1)
         {
             const uint32_t pos = ringPos_;
-            if (specStage_ == 1 && !sourceMode)
+            for (uint32_t i = 0; i < N; ++i)
             {
-                if (!key)
-                {
-                    for (int b = 0; b < kSpecBands; ++b) dispKey_[b] = -200.0f;
-                    specStage_ = 2;
-                    return;
-                }
-                const uint32_t kp = key->writePos.load(std::memory_order_acquire);
-                analyzer_.load([&](int i) { return key->ring[(kp - N + (uint32_t)i) & kRingMask]; });
+                snapIn_[i] = ringIn_[(pos - N + i) & kSpecMask];
+                snapOut_[i] = ringOut_[(pos - N + i) & kSpecMask];
             }
-            else if (specStage_ == 3)
-                analyzer_.load([&](int i) { return ringOut_[(pos - N + (uint32_t)i) & kSpecMask]; });
-            else   // stage 2, or stage 1 of a Source (its own sound is the key)
-                analyzer_.load([&](int i) { return ringIn_[(pos - N + (uint32_t)i) & kSpecMask]; });
-            fftBusy_ = true;
+            if (sourceMode) std::copy(snapIn_.begin(), snapIn_.end(), snapKey_.begin());   // a Source shows its own sound
+            else if (key)
+            {
+                const uint32_t kp = key->writePos.load(std::memory_order_acquire);
+                for (uint32_t i = 0; i < N; ++i) snapKey_[i] = key->ring[(kp - N + i) & kRingMask];
+            }
+            else std::fill(snapKey_.begin(), snapKey_.end(), 0.0f);
+            analyzer_.load([&](int i) { return snapKey_[(size_t)i]; });
+            specStage_ = 2;
             return;
         }
         if (!analyzer_.step(kPassesPerBlock)) return;
-        fftBusy_ = false;
-        float db[kSpecBands];
-        analyzer_.bands(db);
-        if (specStage_ == 1) { smooth(dispKey_, db); specStage_ = sourceMode ? 4 : 2; }
-        else if (specStage_ == 2) { smooth(dispIn_, db); specStage_ = 3; }
-        else { smooth(dispOut_, db); specStage_ = 4; }
-    }
+        if (specStage_ == 2)
+        {
+            analyzer_.bands(dbKey_);
+            if (!sourceMode) { analyzer_.load([&](int i) { return snapIn_[(size_t)i]; }); specStage_ = 3; return; }
+            for (int b = 0; b < kSpecBands; ++b) dbIn_[b] = dbOut_[b] = -200.0f;
+        }
+        else if (specStage_ == 3)
+        {
+            analyzer_.bands(dbIn_);
+            analyzer_.load([&](int i) { return snapOut_[(size_t)i]; });
+            specStage_ = 4;
+            return;
+        }
+        else analyzer_.bands(dbOut_);
 
-    static void smooth(float* disp, const float* db)
-    {
-        for (int b = 0; b < kSpecBands; ++b) disp[b] = std::fmax(db[b], disp[b] - kSpecFallDb);
+        specStage_ = 0;
+        for (int b = 0; b < kSpecBands; ++b)
+        {
+            const float fc = moo::SpectrumAnalyzer::bandCentre(b);
+            const bool inBand = !sourceMode && fc >= coefLow_ && fc <= coefHigh_;
+            publishStep(kSpecKey0 + b, level(dbKey_[b]));
+            publishStep(kSpecIn0 + b, level(dbIn_[b]));
+            const int out = level(dbOut_[b]);
+            publishStep(kSpecOut0 + b, out + (inBand && out > 0 ? kSpecLevels : 0));
+        }
     }
 
     static int level(float db)
@@ -556,9 +560,9 @@ private:
     moo::SpectrumAnalyzer analyzer_;
     std::vector<float> ringIn_, ringOut_;     // mono input / output of this track, for the spectrum
     uint32_t ringPos_ = 0;
+    std::vector<float> snapKey_, snapIn_, snapOut_;   // the three signals, copied at the same moment
     int specStage_ = 0;
-    bool fftBusy_ = false;
-    float dispKey_[kSpecBands] = {}, dispIn_[kSpecBands] = {}, dispOut_[kSpecBands] = {};
+    float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};
 
     int meterInterval_ = 2940, meterCount_ = 0;
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;

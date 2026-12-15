@@ -145,15 +145,43 @@ int main(int argc, char** argv)
     check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0 && std::fabs(db(r.rmsKeyOff) - ref) < 1.0,
           "in band (100 Hz): ducked >9 dB while key sounds, back after", db(r.rmsKeyOn), db(r.rmsKeyOff));
 
-    // 2b. live spectrum: the key (60 Hz) lights band 3 (47-73 Hz), not band 12; the target (100 Hz) shows in
-    //     band 4 (73-112 Hz) both before ("In") and after ("Out"), and "Out" is marked as inside Low..High (+24).
+    // 2c. timing: the key plays for 1 s, then stops. The key spectrum and the KEY meter must be empty within
+    //     120 ms: 23 ms FFT window, the band filter ringing out (~25 ms to -60 dB), one or two 40 ms updates.
     {
-        auto lvl = [&](int idx, float range) { return (int)std::lround(tgt.e->getParameter(tgt.e, idx) * range); };
-        const int key3 = lvl(15 + 2, 23), key12 = lvl(15 + 11, 23), in4 = lvl(31 + 3, 23), in12 = lvl(31 + 11, 23);
-        const int out4 = lvl(47 + 3, 47);
-        const bool ok = key3 > key12 + 6 && in4 > in12 + 6 && out4 >= 24;
-        std::printf("%s  %-58s key3 %d key12 %d in4 %d in12 %d out4 %d\n", ok ? "PASS" : "FAIL",
-                    "spectrum: key, in and out land in the right bands", key3, key12, in4, in12, out4);
+        long frame = 0, stopFrame = (long)(1.0 * kSr), clearFrame = -1;
+        while (frame < (long)(2.0 * kSr))
+        {
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const double t = (frame + i) / kSr;
+                src.l[i] = src.r[i] = (frame + i) < stopFrame ? (float)(0.8 * std::sin(2 * kPi * 60.0 * t)) : 0.0f;
+                tgt.l[i] = tgt.r[i] = (float)(0.5 * std::sin(2 * kPi * 100.0 * t));
+            }
+            src.run(); tgt.run();
+            frame += kBlock;
+            if (frame + kBlock >= stopFrame && frame < stopFrame)
+            {
+                // 2b. while the key plays, the live spectrum shows it in the right bands: the key (60 Hz) lights
+                //     band 3 (47-73 Hz), not band 12; the target (100 Hz) is in band 4 (73-112 Hz) before ("In")
+                //     and after ("Out") ducking, and "Out" is marked as inside Low..High (+32).
+                auto lvl = [&](int idx, float range) { return (int)std::lround(tgt.e->getParameter(tgt.e, idx) * range); };
+                const int key3 = lvl(15 + 2, 31), key12 = lvl(15 + 11, 31), in4 = lvl(31 + 3, 31), in12 = lvl(31 + 11, 31);
+                const int out4 = lvl(47 + 3, 63);
+                const bool ok = key3 > key12 + 6 && in4 > in12 + 6 && out4 >= 32;
+                std::printf("%s  %-58s key3 %d key12 %d in4 %d in12 %d out4 %d\n", ok ? "PASS" : "FAIL",
+                            "spectrum: key, in and out land in the right bands", key3, key12, in4, in12, out4);
+                if (!ok) ++fails;
+            }
+            if (frame > stopFrame && clearFrame < 0)
+            {
+                bool clear = tgt.e->getParameter(tgt.e, 12) == 0.0f;   // Key Level at the floor
+                for (int b = 0; b < 16; ++b) clear = clear && tgt.e->getParameter(tgt.e, 15 + b) == 0.0f;
+                if (clear) clearFrame = frame;
+            }
+        }
+        const double ms = clearFrame < 0 ? 9999.0 : (clearFrame - stopFrame) * 1000.0 / kSr;
+        const bool ok = ms < 120.0;
+        std::printf("%s  %-58s %.0f ms\n", ok ? "PASS" : "FAIL", "timing: key indication gone after the key stops", ms);
         if (!ok) ++fails;
     }
 

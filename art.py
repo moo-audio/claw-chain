@@ -17,9 +17,9 @@ One touch page: three Q-Link columns of controls (Setup, Band, Dynamics) and a d
 Second page, SPECTRUM: the Band controls and a live 16-band analyzer.
   page_spectrum.png  background: grid, frequency labels, legend
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer       (follow Low / High)
-  spec_out.png       48 frames: a band's bar, target after ducking; 0-23 grey, 24-47 lit inside Low..High
-  spec_in.png        24 frames: a band's outline cap, target before ducking
-  spec_key.png       24 frames: a band's key line
+  spec_out.png       64 frames: a band's bar, target after ducking; 0-31 grey, 32-63 lit inside Low..High
+  spec_in.png        32 frames: a band's outline cap, target before ducking
+  spec_key.png       32 frames: a band's key line
   The three spec_* strips are shared by all 16 band columns (one file each), each column following its own
   parameter ("Out n", "In n", "Key n").
 The two masks over the lit band leave exactly Low..High lit: that is the ducked band, as on a spectrum ducker.
@@ -178,7 +178,7 @@ def source_panel(path):
 SPEC = A.span_rect(1, 3)                    # x 333, y 35, 938 x 579
 RX, RY, RW, RH = 352, 56, 900, 40           # ruler with the Low / High band edges
 GX, GY, GW, GH = 352, 104, 900, 392         # bar area
-NB, LEVELS = 16, 24                         # bands, level steps (must match the plugin)
+NB, LEVELS = 16, 32                         # bands, level steps (must match the plugin)
 BAR_W = 56                                  # each band picture is 56 px wide at x = GX + round(b * GW / NB)
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
 DIM = "ff5a5262"                            # target after ducking, outside the band
@@ -210,7 +210,7 @@ def spectrum_page(path):
     c.panel((RX - 2, RY - 2, RW + 4, RH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.gradient(BAND_A, BAND_B, rect=(RX, RY, RW, RH), horizontal=True)
     c.rect((RX, RY, RW, RH), "70140c14")
-    # bar area: horizontal level lines every 4 steps (11 dB), vertical lines at the decades
+    # bar area: horizontal level lines every 4 steps (8 dB), vertical lines at the decades
     c.panel((GX - 2, GY - 2, GW + 4, GH + 4), radius=6, fill="ff050407", outline="30ffffff")
     for i in range(4, LEVELS, 4):
         ly = GY + level_y(i)
@@ -255,7 +255,7 @@ def ruler_strip(path, low_side, frames_n=48):
 
 
 def bar_strip(path):
-    """Target after ducking: frames 0..23 grey (outside the band), 24..47 lit (inside Low..High)."""
+    """Target after ducking: frames 0..31 grey (outside the band), 32..63 lit (inside Low..High)."""
     frames = []
     for lit in (False, True):
         for i in range(LEVELS):

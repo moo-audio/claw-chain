@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 //
-// analyze() takes the newest kN samples of a signal (Hann window, radix-2 FFT) and returns the level of each of
+// Takes the newest kN samples of a signal (Hann window, radix-2 FFT) and returns the level of each of
 // kBands log-spaced bands from 20 Hz to 20 kHz in dB, with a +3 dB/octave tilt around 1 kHz so typical music
 // (which falls ~3 dB/oct) reads roughly flat. A full-scale sine in a band reads 0 dB before the tilt.
 //
-// Cost: one 2048-point complex FFT (11 passes of 1024 butterflies) per analysis. The plugin runs 2 passes per
+// Cost: one 1024-point complex FFT (10 passes of 512 butterflies) per analysis. The plugin runs 5 passes per
 // audio block, so no block carries a whole FFT; it never works per sample. Memory is allocated in prepare() only.
 
 #ifndef MOO_SPECTRUM_H
@@ -20,7 +20,7 @@ namespace moo {
 class SpectrumAnalyzer
 {
 public:
-    static constexpr int kN = 2048;
+    static constexpr int kN = 1024;   // 23 ms at 44.1 kHz: short, so the picture follows the sound in time
     static constexpr int kBands = 16;
     static constexpr float kFLo = 20.0f, kFHi = 20000.0f;
 
