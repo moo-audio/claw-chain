@@ -1,54 +1,171 @@
 {
-  "kit": { "theme": "mpc-red", "accent": "ffff5c93" },
+  "kit": {
+    "theme": "mpc-red",
+    "accent": "ffff5c93"
+  },
   "qlinkGroups": "columns",
-  "style": { "background": "ff0d0b10", "accent": "ffff5c93", "text": "fff3eef2", "muted": "ffa89fae" },
+  "style": {
+    "background": "ff0d0b10",
+    "accent": "ffff5c93",
+    "text": "fff3eef2",
+    "muted": "ffa89fae"
+  },
   "pages": [
     {
       "name": "DUCK",
-      "background": "page_duck.png",
+      "background": "page_main.png",
       "art": [
-        { "image": "low_strip.png",    "x": 682, "y": 84,  "w": 560, "h": 140, "param": "Low",  "frames": 32, "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        { "image": "high_strip.png",   "x": 682, "y": 84,  "w": 560, "h": 140, "param": "High", "frames": 32, "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        { "image": "source_panel.png", "x": 682, "y": 84,  "w": 560, "h": 140, "visibleWhen": { "param": "Mode", "choice": "Source" } },
-        { "image": "key_strip.png",    "x": 682, "y": 300, "w": 560, "h": 40,  "param": "Key Level", "frames": 25 },
-        { "image": "cut_strip.png",    "x": 682, "y": 386, "w": 560, "h": 40,  "param": "Reduction", "frames": 25 },
-        { "image": "status_strip.png", "x": 682, "y": 466, "w": 560, "h": 120, "param": "Status", "frames": 4 }
+        {
+          "image": "low_strip.png",
+          "x": 988,
+          "y": 76,
+          "w": 268,
+          "h": 150,
+          "param": "Low",
+          "frames": 64,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "high_strip.png",
+          "x": 988,
+          "y": 76,
+          "w": 268,
+          "h": 150,
+          "param": "High",
+          "frames": 64,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "source_panel.png",
+          "x": 988,
+          "y": 76,
+          "w": 268,
+          "h": 150,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
+          "image": "key_strip.png",
+          "x": 988,
+          "y": 300,
+          "w": 268,
+          "h": 36,
+          "param": "Key Level",
+          "frames": 25
+        },
+        {
+          "image": "cut_strip.png",
+          "x": 988,
+          "y": 380,
+          "w": 268,
+          "h": 36,
+          "param": "Reduction",
+          "frames": 25
+        },
+        {
+          "image": "status_strip.png",
+          "x": 988,
+          "y": 438,
+          "w": 268,
+          "h": 160,
+          "param": "Status",
+          "frames": 4
+        }
       ],
       "controls": [
-        { "param": "Mode",    "widget": "switch" },
-        { "param": "Low",     "widget": "knob", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        "empty", "empty",
-        { "param": "Link",    "widget": "knob", "overlay": "menu" },
-        { "param": "High",    "widget": "knob", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        "empty", "empty",
-        { "param": "Listen",  "widget": "switch", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        { "param": "Amount",  "widget": "knob", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        "empty", "empty",
-        { "param": "Output",  "widget": "fader" },
-        { "param": "Max Cut", "widget": "knob", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        "empty", "empty"
-      ]
-    },
-    {
-      "name": "DYNAMICS",
-      "background": "page_dyn.png",
-      "art": [
-        { "image": "low_strip.png",    "x": 682, "y": 84,  "w": 560, "h": 140, "param": "Low",  "frames": 32, "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        { "image": "high_strip.png",   "x": 682, "y": 84,  "w": 560, "h": 140, "param": "High", "frames": 32, "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        { "image": "source_panel.png", "x": 682, "y": 84,  "w": 560, "h": 140, "visibleWhen": { "param": "Mode", "choice": "Source" } },
-        { "image": "key_strip.png",    "x": 682, "y": 300, "w": 560, "h": 40,  "param": "Key Level", "frames": 25 },
-        { "image": "cut_strip.png",    "x": 682, "y": 386, "w": 560, "h": 40,  "param": "Reduction", "frames": 25 },
-        { "image": "status_strip.png", "x": 682, "y": 466, "w": 560, "h": 120, "param": "Status", "frames": 4 }
-      ],
-      "controls": [
-        { "param": "Threshold", "widget": "knob", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        "empty", "empty", "empty",
-        { "param": "Attack",    "widget": "knob", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        "empty", "empty", "empty",
-        { "param": "Release",   "widget": "knob", "visibleWhen": { "param": "Mode", "choice": "Target" } },
-        "empty", "empty", "empty",
-        { "param": "Meters",    "widget": "switch" },
-        "empty", "empty", "empty"
+        {
+          "param": "Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "Low",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Threshold",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        "empty",
+        {
+          "param": "Link",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "High",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Attack",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        "empty",
+        {
+          "param": "Listen",
+          "widget": "switch",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Amount",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Release",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        "empty",
+        {
+          "param": "Output",
+          "widget": "fader"
+        },
+        {
+          "param": "Max Cut",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Meters",
+          "widget": "switch"
+        },
+        "empty"
       ]
     }
   ]
