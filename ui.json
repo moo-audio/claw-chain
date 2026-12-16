@@ -16,6 +16,17 @@
       "background": "page_main.png",
       "art": [
         {
+          "image": "source_cover.png",
+          "x": 322,
+          "y": 0,
+          "w": 958,
+          "h": 628,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
           "image": "low_strip.png",
           "x": 412,
           "y": 9,
@@ -42,24 +53,17 @@
           }
         },
         {
-          "image": "source_panel.png",
-          "x": 348,
-          "y": 230,
-          "w": 268,
-          "h": 150,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Source"
-          }
-        },
-        {
           "image": "key_strip.png",
           "x": 988,
           "y": 74,
           "w": 268,
           "h": 44,
           "param": "Key Level",
-          "frames": 25
+          "frames": 25,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "cut_strip.png",
@@ -68,7 +72,11 @@
           "w": 268,
           "h": 44,
           "param": "Reduction",
-          "frames": 25
+          "frames": 25,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "cat_punch.png",
@@ -84,13 +92,26 @@
           }
         },
         {
+          "image": "key_strip.png",
+          "x": 352,
+          "y": 532,
+          "w": 268,
+          "h": 44,
+          "param": "Key Level",
+          "frames": 25,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
           "image": "cat_groove.png",
-          "x": 989,
-          "y": 267,
-          "w": 266,
-          "h": 340,
+          "x": 562,
+          "y": 86,
+          "w": 480,
+          "h": 388,
           "param": "Duck",
-          "frames": 32,
+          "frames": 16,
           "visibleWhen": {
             "param": "Mode",
             "choice": "Source"

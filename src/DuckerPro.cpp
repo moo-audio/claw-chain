@@ -79,7 +79,7 @@ enum ParamIndex
     kHigh,         // Hz, upper edge of the ducked band
     kAttack,       // ms
     kRelease,      // ms
-    kListen,       // Off / Band (hear only the ducked band) / Key (hear the filtered key)
+    kListen,       // Full track (normal) / Band only (hear only the ducked band, to set Low and High)
     kProgramParams,               // ---- programs stop here ----
     kMode = kProgramParams,       // Target / Source
     kLink,         // "1".."8": Source and Target with the same number are a pair
@@ -98,7 +98,7 @@ enum ParamIndex
 };
 
 enum Mode   { kModeTarget = 0, kModeSource = 1 };
-enum Listen { kListenOff = 0, kListenBand = 1, kListenKey = 2 };
+enum Listen { kListenFull = 0, kListenBand = 1 };
 enum Status { kStatusNoSource = 0, kStatusLinked = 1, kStatusSending = 2, kStatusBusy = 3 };
 
 constexpr float kMeterFloorDb  = -60.0f;
@@ -159,7 +159,8 @@ public:
         addParam(logParam  ("high",    "High",       20.0f, 20000.0f, 630.0f, "Hz", 0));
         addParam(logParam  ("attack",  "Attack",      0.5f, 100.0f, 1.0f, "ms", 1));
         addParam(logParam  ("release", "Release",    10.0f, 1000.0f, 110.0f, "ms", 0));
-        addParam(choiceParam("listen", "Listen", {"Off", "Band", "Key"}, kListenOff));
+        // Two plain choices (it used to be Off / Band / Key; a saved Key now opens as Band only).
+        addParam(choiceParam("listen", "Listen", {"Full track", "Band only"}, kListenFull));
         addParam(choiceParam("mode",   "Mode",   {"Target", "Source"}, kModeTarget));
         // A choice "1".."8", so it steps on the knob, the data wheel and the menu. Same normalized values as the
         // int 1..8 it used to be, so projects keep their link.
@@ -372,7 +373,7 @@ private:
             const int m = std::min(n, c0 + kChunk) - c0;
             KeyBank::Buffers keyIn;
             float* key = keyIn[0];                // raw key
-            float keyBand[kChunk];                // key inside Low..High (for the meter and Listen Key)
+            float keyBand[kChunk];                // key inside Low..High (for the KEY meter)
             if (linked)
             {
                 for (int i = 0; i < m; ++i) key[i] = L.ring[(start + (uint32_t)(c0 + i)) & kRingMask];
@@ -421,14 +422,14 @@ private:
             // Output = all bands, each times its gain. The bands outside Low..High have gain 1 and are not computed:
             // together with the active bands they add up to allpassTotal(input), so
             //   output = allpassTotal(input) + sum over active bands of (gain - 1) x band.
-            // Listen Band: only the active bands, each times weight x gain.
+            // Listen Band only: only the active bands, each times weight x gain.
             // The spectrum's "before ducking" is allpassTotal(input) too, not the raw input: the output went through
             // the same filters, which delay the lows of a transient by a few ms, and measured against the raw input
             // that delay would show up as a cut on every kick even with no key. With all gains at 1 the two are
             // identical, so no key means no red zone.
             const bool solo = listen == kListenBand;
             float y[2][kChunk] = {};       // what is played
-            float d[2][kChunk] = {};       // Listen Band only: the ducked track, for the spectrum
+            float d[2][kChunk] = {};       // Listen Band only: the whole ducked track, for the spectrum
             bank_.allpassTotal(x, m);
             if (!solo) for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = x[ch][i];
             else       for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) d[ch][i] = x[ch][i];
@@ -456,7 +457,6 @@ private:
                 ringIn_[rp] = 0.5f * (x[0][i] + x[1][i]);
                 ringOut_[rp] = solo ? 0.5f * (d[0][i] + d[1][i]) : 0.5f * (y[0][i] + y[1][i]);
             }
-            if (listen == kListenKey) for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = keyBand[i];
             for (int i = 0; i < m; ++i)
             {
                 outGain_ += outStep;

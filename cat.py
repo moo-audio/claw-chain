@@ -82,6 +82,9 @@ class Stage:
         k_w = (W - 2 * ss) / (tip - TAIL * cw + (1 - 0.16 - SPK) * spk_w_per_cat_h * ch)
         k = min(k_h, k_w)
         self.cat_x = -int(TAIL * cw * k)
+        full = (tip + 0.84 * spk_w_per_cat_h * ch) * k          # cat (whole tail) to the speaker's right edge
+        if full + 40 * ss <= W:                                 # room for all of it: centre, waves included
+            self.cat_x = int((W - full) / 2 - 12 * ss)
         self.cats = [c.resize((round(c.width * k), round(c.height * k)), Image.LANCZOS) for c in cats]
         cat_h = self.cats[0].height
         self.spk = spk.resize((round(R * cat_h * spk.width / spk.height), round(R * cat_h)), Image.LANCZOS)

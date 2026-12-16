@@ -65,7 +65,11 @@ CUT_A, CUT_B = "ffff9a3c", "ffff3b5c"       # cut meter (orange -> red)
 # Display geometry (page coordinates): the fourth column.
 DISP = A.span_rect(3, 3)                    # x 973, y 35, 298 x 579
 BX, BY, BW, BH = 412, 9, 214, 20           # band view: small, in the heading row of the Band group
-PX, PY = 348, 230                           # the Source note, in the Band group (empty on a Source)
+# Source layout: one wide panel over Band, Dynamics and Monitor (their controls are hidden on a Source), with the
+# cat big in the middle and a footer row: KEY meter | Meters switch (its fixed slot) | a note.
+QX, QY, QW, QH = 322, 0, 958, 628           # the cover, page coordinates (columns 1..3 and their headings)
+GX2, GY2, GW2, GH2 = 562, 86, 480, 388      # the cat (16 frames: 480 x 388 x 4 x 16 = 11.9 MB)
+SKX, SKY = 352, 532                         # KEY meter on a Source
 KX, KY, KW, KH = 988, 74, 268, 44           # key meter
 CX, CY, CW, CH = 988, 158, 268, 44          # cut meter
 SX, SY, SW, SH = 988, 216, 268, 392         # the cat's stage
@@ -178,15 +182,29 @@ def cat_strips(punch_path, groove_path, frames=32):
     from PIL import ImageChops
     stage = cat.Stage(DW, DH)
     A.film_strip([clip(stage.punch(i, frames)) for i in range(frames)], punch_path)
-    A.film_strip([clip(stage.groove(i, frames)) for i in range(frames)], groove_path)
+    big = cat.Stage(GW2, GH2)                   # on a Source the cat stands big in the middle, 16 frames
+    A.film_strip([big.groove(i, 16) for i in range(16)], groove_path)
 
 
-def source_panel(path, w=268, h=150):
-    c = A.Canvas(w, h)
-    c.text("SOURCE", w / 2, 14, 36, PINK, "SemiBold", "ma", glow=3.0)
-    c.text("This track is the key", w / 2, 66, 22, INK, "Regular", "ma")
-    c.text("Targets: same Link", w / 2, 102, 22, MUTED, "Regular", "ma")
-    c.save(path)
+def source_cover(path):
+    """Drawn over the right three columns while Mode is Source. Same page background, so it joins seamlessly."""
+    c = A.Canvas(A.PAGE_W, A.PAGE_H)
+    c.gradient(BG_TOP, BG_BOT)
+    c.glow(260, 80, 520, "ff3a1830", 0.8)
+    c.glow(1100, 560, 480, "ff2a1426", 0.6)
+    x, y, w, h = A.span_rect(1, 3)
+    c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
+    c.heading("Source", x + 12, 9, PINK, 17, rule_to=TX - 6)
+    c.glow(GX2 + GW2 / 2, GY2 + GH2 - 20, 260, "ff3a1830", 0.7)          # a soft spot under the cat
+    c.line([(x + 16, 486), (x + w - 16, 486)], "26ffffff", 1.0)            # footer rule
+    c.text("KEY", SKX, SKY - 30, 22, INK, "SemiBold")
+    c.text("-30", SKX + KW * 0.5, SKY - 30, 22, MUTED, "Regular", "ma")
+    c.text("0 dB", SKX + KW, SKY - 30, 22, MUTED, "Regular", "ra")
+    c.panel((SKX - 2, SKY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    c.text("This track is the key.", 1000, 512, 22, INK)
+    c.text("Targets on the same Link", 1000, 546, 20, MUTED)
+    c.text("duck under it.", 1000, 574, 20, MUTED)
+    c.image().crop((QX, QY, QX + QW, QY + QH)).save(path, optimize=True)
 
 
 # ---- SPECTRUM page -----------------------------------------------------------------------------------------------
@@ -333,7 +351,7 @@ def key_strip_bands(path):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png"):
+    for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png", "source_panel.png"):
         p = os.path.join(OUT, old)
         if os.path.exists(p):
             os.remove(p)
@@ -344,7 +362,7 @@ def main():
     meter_strip(os.path.join(OUT, "cut_strip.png"), CW, CH, CUT_A, CUT_B)
     status_strip(os.path.join(OUT, "status_strip.png"))
     cat_strips(os.path.join(OUT, "cat_punch.png"), os.path.join(OUT, "cat_groove.png"))
-    source_panel(os.path.join(OUT, "source_panel.png"))
+    source_cover(os.path.join(OUT, "source_cover.png"))
     spectrum_page(os.path.join(OUT, "page_spectrum.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
     ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
