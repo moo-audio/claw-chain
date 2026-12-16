@@ -112,6 +112,13 @@ constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
 constexpr float  kMinBandRatio = 1.26f;   // High is at least this times Low (1/3 octave)
 constexpr int    kDuckFrames = 32;          // frames of the mascot pictures (punch / groove)
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
+// Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
+// move the column only part of the way; bigger rises show at once, bigger falls go at most kSpecDropDb per update,
+// so a column is gone ~0.2 s after its sound stops: smooth, but no false tail.
+constexpr float kSpecJitterDb = 8.0f;
+constexpr float kSpecSmooth   = 0.25f;
+constexpr float kSpecDropDb   = 22.0f;
+constexpr float kSpecHyst   = 1.0f;       // a column moves only when the level is this many steps from the shown one
 
 // ---------------------------------------------------------------------------
 // The shared link: lives once per loaded library, i.e. once per MPC process,
@@ -254,7 +261,7 @@ public:
         std::fill(ringIn_.begin(), ringIn_.end(), 0.0f);
         std::fill(ringOut_.begin(), ringOut_.end(), 0.0f);
         specStage_ = 0;
-        for (int b = 0; b < kSpecBands; ++b) dbKey_[b] = dbIn_[b] = dbOut_[b] = -200.0f;
+        for (int b = 0; b < kSpecBands; ++b) dbKey_[b] = dbIn_[b] = dbOut_[b] = showKey_[b] = showIn_[b] = showOut_[b] = -200.0f;
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -575,8 +582,10 @@ private:
 
     // Spectrum, kMeterRate times a second. The newest kN samples of the key, the input and the output are copied
     // at the SAME moment (stage 1), so the three pictures show the same instant; then three FFTs run, 5 butterfly
-    // passes per audio block, and all 48 columns are published together. No smoothing or fall-off: a column shows
-    // exactly what was in the last ~23 ms window, so silence shows as nothing.
+    // passes per audio block, and all 96 columns are published together. Each 23 ms window alone jumps up and down
+    // from one update to the next (a column blinked), so the columns have ballistics: small changes are smoothed,
+    // a real rise shows at once, a real fall is gone in ~0.2 s, and a column moves only past kSpecHyst steps (no
+    // flicker between two neighbouring steps). A few float ops per band, 25 times a second.
     // Stages: 0 idle, 1 snapshot + load key, 2 key FFT, 3 input FFT, 4 output FFT, then publish.
     void spectrumStep(const Link* key, bool sourceMode)
     {
@@ -621,9 +630,16 @@ private:
         specStage_ = 0;
         for (int b = 0; b < kSpecBands; ++b)
         {
+            glide(showKey_[b], dbKey_[b]);
+            glide(showIn_[b], dbIn_[b]);
+            glide(showOut_[b], std::fmin(dbOut_[b], dbIn_[b]));
+            if (showOut_[b] > showIn_[b]) showOut_[b] = showIn_[b];
+        }
+        for (int b = 0; b < kSpecBands; ++b)
+        {
             if (sourceMode)   // a Source shows its own sound as the key; no bars
             {
-                publishStep(kSpecKey0 + b, level(dbKey_[b]));
+                publishStep(kSpecKey0 + b, level(showKey_[b], getInt(kSpecKey0 + b)));
                 publishStep(kSpecIn0 + b, 0);
                 publishStep(kSpecOut0 + b, 0);
                 continue;
@@ -632,11 +648,12 @@ private:
             // zone up to the level before ducking, i.e. exactly what was cut; outside the band the track as it is.
             const float fc = moo::SpectrumAnalyzer::bandCentre(b);
             const bool inBand = fc >= coefLow_ && fc <= coefHigh_;
-            const int before = level(dbIn_[b]);
+            const int shownOut = getInt(kSpecOut0 + b);
+            const int before = level(showIn_[b], inBand ? getInt(kSpecIn0 + b) : shownOut);
             publishStep(kSpecKey0 + b, 0);
             if (inBand)
             {
-                const int after = std::min(level(dbOut_[b]), before);
+                const int after = std::min(level(showOut_[b], shownOut >= kSpecLevels ? shownOut - kSpecLevels : 0), before);
                 publishStep(kSpecIn0 + b, before);
                 publishStep(kSpecOut0 + b, after > 0 ? after + kSpecLevels : 0);
             }
@@ -648,10 +665,24 @@ private:
         }
     }
 
-    static int level(float db)
+    // Ballistics (see kSpecJitterDb). Starts from silence (-200 dB); the floor of the picture is -62 dB.
+    static void glide(float& shown, float db)
+    {
+        db = std::fmax(db, -70.0f);
+        shown = std::fmax(shown, -70.0f);
+        const float d = db - shown;
+        if (std::fabs(d) <= kSpecJitterDb) shown += kSpecSmooth * d;
+        else if (d > 0.0f) shown = db;
+        else shown += std::fmax(d, -kSpecDropDb);
+    }
+
+    // The step for a level, kept at the shown step `last` while the level is within kSpecHyst steps of it.
+    static int level(float db, int last)
     {
         const float steps = (db - (kSpecTopDb - kSpecStepDb * (kSpecLevels - 1))) / kSpecStepDb;
-        return mpc::clamp((int)std::lround(steps), 0, kSpecLevels - 1);
+        const int r = mpc::clamp((int)std::lround(steps), 0, kSpecLevels - 1);
+        if (last > 0 && r != 0 && std::fabs(steps - (float)last) < kSpecHyst) return last;
+        return r;
     }
 
     void publishStep(int index, int value)
@@ -705,6 +736,7 @@ private:
     bool notifyKnobsPending_ = false;
     bool duckArmed_ = true, duckMax_ = true;     // the cat: ready for a new hit; the last hit's picture was max
     float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};
+    float showKey_[kSpecBands], showIn_[kSpecBands], showOut_[kSpecBands];   // after ballistics (see glide)
 
     int meterInterval_ = 2940, meterCount_ = 0;
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;

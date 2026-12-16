@@ -147,10 +147,12 @@ int main(int argc, char** argv)
     check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0 && std::fabs(db(r.rmsKeyOff) - ref) < 1.0,
           "in band (100 Hz): ducked >9 dB while key sounds, back after", db(r.rmsKeyOn), db(r.rmsKeyOff));
 
-    // 2c. timing: the key plays for 1 s, then stops. The key spectrum and the KEY meter must be empty within
-    //     120 ms: 23 ms FFT window, the band filter ringing out (~25 ms to -60 dB), one or two 40 ms updates.
+    // 2c. timing: the key plays for 1 s, then stops. The KEY meter must be empty within 120 ms (23 ms FFT window,
+    //     the band filter ringing out, one or two 40 ms updates). The key spectrum glides down but must not leave a
+    //     false tail: empty within 300 ms.
     {
-        long frame = 0, stopFrame = (long)(1.0 * kSr), clearFrame = -1;
+        long frame = 0, stopFrame = (long)(1.0 * kSr), clearFrame = -1, specClearFrame = -1;
+        int keyAtStop = -1, keyAt200 = -1;
         while (frame < (long)(2.0 * kSr))
         {
             for (int i = 0; i < kBlock; ++i)
@@ -177,16 +179,62 @@ int main(int argc, char** argv)
                             "spectrum: cut zone in band, no key lines on Target", keySum, in8, out8, src8, src24);
                 if (!ok) ++fails;
             }
-            if (frame > stopFrame && clearFrame < 0)
+            const int key8 = (int)std::lround(src.e->getParameter(src.e, 15 + 7) * 31);
+            if (frame < stopFrame) keyAtStop = key8;
+            if (frame >= stopFrame + (long)(0.2 * kSr) && keyAt200 < 0) keyAt200 = key8;
+            if (frame > stopFrame && clearFrame < 0 && tgt.e->getParameter(tgt.e, 12) == 0.0f) clearFrame = frame;
+            if (frame > stopFrame && specClearFrame < 0)
             {
-                bool clear = tgt.e->getParameter(tgt.e, 12) == 0.0f;   // Target's KEY meter at the floor
+                bool clear = true;
                 for (int b = 0; b < 32; ++b) clear = clear && src.e->getParameter(src.e, 15 + b) == 0.0f;   // Source's key spectrum
-                if (clear) clearFrame = frame;
+                if (clear) specClearFrame = frame;
             }
         }
         const double ms = clearFrame < 0 ? 9999.0 : (clearFrame - stopFrame) * 1000.0 / kSr;
         const bool ok = ms < 120.0;
-        std::printf("%s  %-58s %.0f ms\n", ok ? "PASS" : "FAIL", "timing: key indication gone after the key stops", ms);
+        std::printf("%s  %-58s %.0f ms\n", ok ? "PASS" : "FAIL", "timing: KEY meter empty after the key stops", ms);
+        if (!ok) ++fails;
+        const double sms = specClearFrame < 0 ? 9999.0 : (specClearFrame - stopFrame) * 1000.0 / kSr;
+        const bool ok2 = sms < 300.0;
+        std::printf("%s  %-58s band 8: %d at stop, %d at +200 ms, empty at %.0f ms\n", ok2 ? "PASS" : "FAIL",
+                    "spectrum: no false tail after the key stops", keyAtStop, keyAt200, sms);
+        if (!ok2) ++fails;
+    }
+
+    // 2d. no blinking: white noise into the Source for 2 s. Each 23 ms window alone jumps a few steps up and down;
+    //     with the ballistics a column changes direction only now and then. Count direction changes per column per
+    //     second, over all 32 key columns, after the first 0.5 s.
+    {
+        uint32_t rng = 12345u;
+        int last[32], dir[32] = {}, turns = 0;
+        for (int b = 0; b < 32; ++b) last[b] = -1;
+        long frame = 0;
+        while (frame < (long)(2.5 * kSr))
+        {
+            for (int i = 0; i < kBlock; ++i)
+            {
+                rng = rng * 1664525u + 1013904223u;
+                src.l[i] = src.r[i] = 0.3f * ((float)(rng >> 8) / 8388608.0f - 1.0f);
+                tgt.l[i] = tgt.r[i] = 0.0f;
+            }
+            src.run(); tgt.run();
+            frame += kBlock;
+            if (frame < (long)(0.5 * kSr)) continue;
+            for (int b = 0; b < 32; ++b)
+            {
+                const int v = (int)std::lround(src.e->getParameter(src.e, 15 + b) * 31);
+                if (last[b] >= 0 && v != last[b])
+                {
+                    const int d = v > last[b] ? 1 : -1;
+                    if (dir[b] != 0 && d != dir[b]) ++turns;
+                    dir[b] = d;
+                }
+                last[b] = v;
+            }
+        }
+        const double perSec = turns / 32.0 / 2.0;
+        const bool ok = perSec < 3.0;
+        std::printf("%s  %-58s %.1f per column per second\n", ok ? "PASS" : "FAIL", "no blinking: key spectrum on noise", perSec);
         if (!ok) ++fails;
     }
 
