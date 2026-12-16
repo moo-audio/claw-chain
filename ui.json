@@ -16,22 +16,11 @@
       "background": "page_main.png",
       "art": [
         {
-          "image": "source_cover.png",
-          "x": 322,
-          "y": 0,
-          "w": 958,
-          "h": 628,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Source"
-          }
-        },
-        {
           "image": "low_strip.png",
-          "x": 412,
-          "y": 9,
-          "w": 214,
-          "h": 20,
+          "x": 362,
+          "y": 96,
+          "w": 568,
+          "h": 64,
           "param": "Low",
           "frames": 64,
           "visibleWhen": {
@@ -41,12 +30,51 @@
         },
         {
           "image": "high_strip.png",
-          "x": 412,
-          "y": 9,
-          "w": 214,
-          "h": 20,
+          "x": 362,
+          "y": 96,
+          "w": 568,
+          "h": 64,
           "param": "High",
           "frames": 64,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "env_attack.png",
+          "x": 362,
+          "y": 252,
+          "w": 200,
+          "h": 160,
+          "param": "Attack",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "env_release.png",
+          "x": 598,
+          "y": 252,
+          "w": 332,
+          "h": 160,
+          "param": "Release",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "env_threshold.png",
+          "x": 362,
+          "y": 252,
+          "w": 568,
+          "h": 160,
+          "param": "Threshold",
+          "frames": 32,
           "visibleWhen": {
             "param": "Mode",
             "choice": "Target"
@@ -92,151 +120,16 @@
           }
         },
         {
-          "image": "env_attack.png",
-          "x": 676,
-          "y": 508,
-          "w": 92,
-          "h": 88,
-          "param": "Attack",
-          "frames": 32,
+          "image": "source_cover.png",
+          "x": 322,
+          "y": 0,
+          "w": 958,
+          "h": 628,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Target"
+            "choice": "Source"
           }
         },
-        {
-          "image": "env_release.png",
-          "x": 786,
-          "y": 508,
-          "w": 142,
-          "h": 88,
-          "param": "Release",
-          "frames": 32,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "image": "env_threshold.png",
-          "x": 676,
-          "y": 508,
-          "w": 252,
-          "h": 88,
-          "param": "Threshold",
-          "frames": 32,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "image": "status_strip.png",
-          "x": 1132,
-          "y": 2,
-          "w": 136,
-          "h": 30,
-          "param": "Status",
-          "frames": 4
-        }
-      ],
-      "controls": [
-        {
-          "param": "Mode",
-          "widget": "switch"
-        },
-        {
-          "param": "Low",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Threshold",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        "empty",
-        {
-          "param": "Link",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "High",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Attack",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        "empty",
-        {
-          "param": "Listen",
-          "widget": "switch",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Amount",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Release",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        "empty",
-        {
-          "param": "Output",
-          "widget": "fader",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Max Cut",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        "empty",
-        "empty"
-      ]
-    },
-    {
-      "name": "SOURCE",
-      "background": "page_source.png",
-      "art": [
         {
           "image": "key_strip.png",
           "x": 352,
@@ -261,17 +154,6 @@
           "visibleWhen": {
             "param": "Mode",
             "choice": "Source"
-          }
-        },
-        {
-          "image": "source_note.png",
-          "x": 336,
-          "y": 38,
-          "w": 932,
-          "h": 572,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
           }
         },
         {
@@ -300,31 +182,56 @@
         "empty",
         "empty",
         {
-          "param": "Send",
-          "widget": "knob",
+          "param": "Listen",
+          "widget": "switch",
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Target"
           }
         },
         "empty",
         "empty",
         "empty",
-        "empty",
+        {
+          "param": "Level",
+          "widget": "fader"
+        },
         "empty",
         "empty",
         "empty"
       ]
     },
     {
-      "name": "SPECTRUM",
-      "background": "page_spectrum.png",
+      "name": "SHAPE",
+      "background": "page_shape.png",
       "art": [
+        {
+          "image": "shape_cover_l.png",
+          "x": 0,
+          "y": 0,
+          "w": 317,
+          "h": 628,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
+          "image": "shape_cover_r.png",
+          "x": 967,
+          "y": 0,
+          "w": 313,
+          "h": 628,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
         {
           "image": "ruler_low.png",
           "x": 352,
           "y": 56,
-          "w": 900,
+          "w": 580,
           "h": 40,
           "param": "Low",
           "frames": 48,
@@ -337,7 +244,7 @@
           "image": "ruler_high.png",
           "x": 352,
           "y": 56,
-          "w": 900,
+          "w": 580,
           "h": 40,
           "param": "High",
           "frames": 48,
@@ -350,7 +257,7 @@
           "image": "ruler_source.png",
           "x": 352,
           "y": 56,
-          "w": 900,
+          "w": 580,
           "h": 40,
           "visibleWhen": {
             "param": "Mode",
@@ -361,7 +268,7 @@
           "image": "legend_source.png",
           "x": 352,
           "y": 500,
-          "w": 630,
+          "w": 580,
           "h": 32,
           "visibleWhen": {
             "param": "Mode",
@@ -372,7 +279,7 @@
           "image": "legend_target.png",
           "x": 352,
           "y": 500,
-          "w": 630,
+          "w": 580,
           "h": 32,
           "visibleWhen": {
             "param": "Mode",
@@ -383,7 +290,7 @@
           "image": "spec_in.png",
           "x": 352,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 1",
           "frames": 32
@@ -392,7 +299,7 @@
           "image": "spec_out.png",
           "x": 352,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 1",
           "frames": 64
@@ -401,844 +308,844 @@
           "image": "spec_key.png",
           "x": 352,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 1",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 380,
+          "x": 370,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 2",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 380,
+          "x": 370,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 2",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 380,
+          "x": 370,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 2",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 408,
+          "x": 388,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 3",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 408,
+          "x": 388,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 3",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 408,
+          "x": 388,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 3",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 436,
+          "x": 406,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 4",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 436,
+          "x": 406,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 4",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 436,
+          "x": 406,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 4",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 464,
+          "x": 424,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 5",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 464,
+          "x": 424,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 5",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 464,
+          "x": 424,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 5",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 493,
+          "x": 443,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 6",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 493,
+          "x": 443,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 6",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 493,
+          "x": 443,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 6",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 521,
+          "x": 461,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 7",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 521,
+          "x": 461,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 7",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 521,
+          "x": 461,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 7",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 549,
+          "x": 479,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 8",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 549,
+          "x": 479,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 8",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 549,
+          "x": 479,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 8",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 577,
+          "x": 497,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 9",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 577,
+          "x": 497,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 9",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 577,
+          "x": 497,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 9",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 605,
+          "x": 515,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 10",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 605,
+          "x": 515,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 10",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 605,
+          "x": 515,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 10",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 633,
+          "x": 533,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 11",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 633,
+          "x": 533,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 11",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 633,
+          "x": 533,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 11",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 661,
+          "x": 551,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 12",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 661,
+          "x": 551,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 12",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 661,
+          "x": 551,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 12",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 690,
+          "x": 570,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 13",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 690,
+          "x": 570,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 13",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 690,
+          "x": 570,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 13",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 718,
+          "x": 588,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 14",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 718,
+          "x": 588,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 14",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 718,
+          "x": 588,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 14",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 746,
+          "x": 606,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 15",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 746,
+          "x": 606,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 15",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 746,
+          "x": 606,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 15",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 774,
+          "x": 624,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 16",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 774,
+          "x": 624,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 16",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 774,
+          "x": 624,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 16",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 802,
+          "x": 642,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 17",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 802,
+          "x": 642,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 17",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 802,
+          "x": 642,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 17",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 830,
+          "x": 660,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 18",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 830,
+          "x": 660,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 18",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 830,
+          "x": 660,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 18",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 858,
+          "x": 678,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 19",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 858,
+          "x": 678,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 19",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 858,
+          "x": 678,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 19",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 886,
+          "x": 696,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 20",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 886,
+          "x": 696,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 20",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 886,
+          "x": 696,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 20",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 914,
+          "x": 714,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 21",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 914,
+          "x": 714,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 21",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 914,
+          "x": 714,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 21",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 943,
+          "x": 733,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 22",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 943,
+          "x": 733,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 22",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 943,
+          "x": 733,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 22",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 971,
+          "x": 751,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 23",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 971,
+          "x": 751,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 23",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 971,
+          "x": 751,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 23",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 999,
+          "x": 769,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 24",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 999,
+          "x": 769,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 24",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 999,
+          "x": 769,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 24",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1027,
+          "x": 787,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 25",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1027,
+          "x": 787,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 25",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1027,
+          "x": 787,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 25",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1055,
+          "x": 805,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 26",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1055,
+          "x": 805,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 26",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1055,
+          "x": 805,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 26",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1083,
+          "x": 823,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 27",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1083,
+          "x": 823,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 27",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1083,
+          "x": 823,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 27",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1111,
+          "x": 841,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 28",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1111,
+          "x": 841,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 28",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1111,
+          "x": 841,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 28",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1140,
+          "x": 860,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 29",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1140,
+          "x": 860,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 29",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1140,
+          "x": 860,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 29",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1168,
+          "x": 878,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 30",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1168,
+          "x": 878,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 30",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1168,
+          "x": 878,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 30",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1196,
+          "x": 896,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 31",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1196,
+          "x": 896,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 31",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1196,
+          "x": 896,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 31",
           "frames": 32
         },
         {
           "image": "spec_in.png",
-          "x": 1224,
+          "x": 914,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "In 32",
           "frames": 32
         },
         {
           "image": "spec_out.png",
-          "x": 1224,
+          "x": 914,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Out 32",
           "frames": 64
         },
         {
           "image": "spec_key.png",
-          "x": 1224,
+          "x": 914,
           "y": 104,
-          "w": 28,
+          "w": 18,
           "h": 352,
           "param": "Key 32",
           "frames": 32
@@ -1255,7 +1162,14 @@
         },
         "empty",
         "empty",
-        "empty",
+        {
+          "param": "Threshold",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         {
           "param": "High",
           "widget": "knob",
@@ -1266,7 +1180,14 @@
         },
         "empty",
         "empty",
-        "empty",
+        {
+          "param": "Attack",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         {
           "param": "Amount",
           "widget": "knob",
@@ -1277,7 +1198,14 @@
         },
         "empty",
         "empty",
-        "empty",
+        {
+          "param": "Release",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         {
           "param": "Max Cut",
           "widget": "knob",
