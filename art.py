@@ -601,12 +601,12 @@ def sketch_icon(path):
 
 def fx_page(path):
     """FX: a display with the chosen effect's description and the glow meter; under it the Effect row (FX, Edge)
-    and the Amount row (Drive, Follow, Mix). Each row is one Q-Link group."""
+    and the Amount row (Drive, Tail, Mix). Each row is one Q-Link group."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _display(c, FX_DISPLAY, "Edge FX")
     _sketch_base(c)
-    c.text("NOW", FGX, FGY - 24, 16, MUTED, "SemiBold")
+    c.text("EFFECT LEVEL", FGX, FGY - 24, 16, MUTED, "SemiBold")
     c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=5, fill="ff000000", outline="30ffffff")
     _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Effect")
     _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Amount")

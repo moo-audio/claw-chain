@@ -104,7 +104,8 @@ enum ParamIndex
     kFx,           // Off / Drive / Bloom / Ring / Crush
     kFxEdge,       // Top (the upper edge, at High; was Inner) / Both / Zone (the whole Low..High)
     kFxDrive,      // %, the effect's character: how hard (Drive), how many overtones (Bloom), how high (Ring), how coarse (Crush)
-    kFxFollow,     // %, how much it follows the cut: 0 always on, 100 only while the key cuts
+    kFxFollow,     // unused (was Follow: 0% played the effect with no key at all). The effect now only ever plays
+                   // while the key cuts, and Tail (kFxTail) can hold it after. Kept: projects store parameters by index
     kFxMix,        // %, how much of it you hear (Drive / Crush / Ring: dry/wet of the edge; Bloom: overtone level)
     kFxGlow,       // meter: 0..31, how strong the effect is right now (read-only)
     kFxTiming,     // Hit (the effect swells with the cut) / Release (it swells as the cut lets go: "Release Swell")
@@ -118,6 +119,8 @@ enum ParamIndex
     // Which FX knobs the FX page shows (read-only, set by the plugin; a control shows by one parameter only):
     kFxShowEdge = kFxIcon0 + 24,   // Edge: Target and not Bloom (Bloom always takes the whole zone)
     kFxShowWidth,                  // Width: as Edge, and Edge is not Zone
+    kFxTail,       // ms, 0..2000: after the key lets go, the effect holds at its last hit's strength this long, then
+                   // fades out (in 120 ms). 0 = it follows the cut as it releases
     kNumParams
 };
 
@@ -159,15 +162,15 @@ constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loud
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 constexpr double kCatIdleSeconds = 4.0;
 
-// The Edge FX setting each built-in program carries (in parameter 2, see kMaxCut): FX, Edge, Drive, Follow, Mix,
+// The Edge FX setting each built-in program carries (in parameter 2, see kMaxCut): FX, Edge, Drive, Tail (ms), Mix,
 // Timing, Width. Number 1 = no effect, every FX knob at its default.
-struct ProgramFx { int fx, edge; float drive, follow, mix; int timing; float width; };
+struct ProgramFx { int fx, edge; float drive, tail, mix; int timing; float width; };
 constexpr ProgramFx kProgramFx[] = {
     { 0, 0,  0,   0,   0, 0,  0 },     // 0: unused (parameter 2 at 0 = nothing to apply)
-    { 0, 0, 50, 100,  50, 0,  0 },     // 1: no effect
-    { 1, 0, 65, 100,  60, 0, 35 },     // 2: Drive on the top edge, a bit wide, on the hit
-    { 3, 1, 55, 100,  45, 1, 20 },     // 3: Ring on both edges, swelling on the release
-    { 2, 2, 60, 100,  55, 0,  0 },     // 4: Bloom: the ducked bass comes back as overtones
+    { 0, 0, 50,   0,  50, 0,  0 },     // 1: no effect
+    { 1, 0, 65, 150,  60, 0, 35 },     // 2: Drive on the top edge, a bit wide, on the hit, a short tail
+    { 3, 1, 55,   0,  45, 1, 20 },     // 3: Ring on both edges, swelling on the release
+    { 2, 2, 60, 400,  55, 0,  0 },     // 4: Bloom: the ducked bass comes back as overtones, ringing on
 };
 constexpr int kNumProgramFx = (int)(sizeof(kProgramFx) / sizeof(kProgramFx[0]));   // at rest, the cat changes its picture this often
 // Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
@@ -256,7 +259,7 @@ public:
         addParam(choiceParam("fx",      "FX",     {"Off", "Drive", "Bloom", "Ring", "Crush"}, kFxOff));
         addParam(choiceParam("fxedge",  "Edge",   {"Top", "Both", "Zone"}, kEdgeTop));
         addParam(floatParam("fxdrive",  "Drive",  0.0f, 100.0f, 50.0f, "", 0));
-        addParam(floatParam("fxfollow", "Follow", 0.0f, 100.0f, 100.0f, "", 0));
+        addParam(floatParam("fxfollow", "Unused 2", 0.0f, 100.0f, 100.0f, "", 0));   // was Follow
         addParam(floatParam("fxmix",    "Mix",    0.0f, 100.0f, 50.0f, "", 0));
         addParam(intParam("fxglow",     "FX Glow", 0, kFxGlowSteps - 1, 0));
         addParam(choiceParam("fxtime",  "Timing", {"Hit", "Release"}, kTimingHit));
@@ -273,6 +276,7 @@ public:
         }
         addParam(choiceParam("fxshowedge",  "Show Edge",  {"Off", "On"}, 1));
         addParam(choiceParam("fxshowwidth", "Show Width", {"Off", "On"}, 1));
+        addParam(floatParam("fxtail",   "Tail",   0.0f, 2000.0f, 0.0f, "", 0));
         if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
@@ -346,7 +350,7 @@ public:
         if (pfx >= 1 && pfx < kNumProgramFx && std::fabs(get(kMaxCut) - (float)pfx) < 0.05f)
         {
             const ProgramFx& f = kProgramFx[pfx];
-            set(kFx, (float)f.fx); set(kFxEdge, (float)f.edge); set(kFxDrive, f.drive); set(kFxFollow, f.follow);
+            set(kFx, (float)f.fx); set(kFxEdge, (float)f.edge); set(kFxDrive, f.drive); set(kFxTail, f.tail);
             set(kFxMix, f.mix); set(kFxTiming, (float)f.timing); set(kFxWidth, f.width);
             set(kMaxCut, 0.0f);
         }
@@ -377,9 +381,10 @@ public:
         {
             notifyKnobsPending_ = false;
             for (int i = 0; i <= kMeters; ++i) notifyHostParameterChanged(i);   // the user-facing parameters
-            for (int i = kFx; i <= kFxMix; ++i) notifyHostParameterChanged(i);
+            for (int i = kFx; i <= kFxMix; ++i) if (i != kFxFollow) notifyHostParameterChanged(i);
             notifyHostParameterChanged(kFxTiming);
             notifyHostParameterChanged(kFxWidth);
+            notifyHostParameterChanged(kFxTail);
             requestDisplayUpdate();
         }
         holdBandOrder();
@@ -412,6 +417,7 @@ public:
                 return num(std::fabs(plain) < 0.05f ? "0.0 dB" : "%.1f dB", (double)plain);
             case kReduction: return num(plain < 0.05f ? "0.0 dB" : "-%.1f dB", (double)plain);
             case kAmount: case kFxDrive: case kFxFollow: case kFxMix: case kFxWidth: return num("%.0f %%", (double)plain);
+            case kFxTail: return plain < 999.5f ? num("%.0f ms", (double)plain) : num("%.2f s", (double)plain * 0.001);
             case kLow: case kHigh:
                 if (plain >= 10000.0f) return num("%.1f kHz", plain * 0.001);
                 if (plain >= 1000.0f)  return num("%.2f kHz", plain * 0.001);
@@ -622,8 +628,8 @@ private:
     // upper edge of Low..High (High), Both = the bottom and the top edge, Zone = all of Low..High.
     // An edge is its outermost band (plus the next one inward when the outer band lies less than half inside the
     // range), and Width more bands inward: 0% that alone, 100% all of Low..High (Both: each edge up to the middle).
-    // Each group's amount a (0..1) = (1 - Follow) + Follow x its cut / kFxFullCutDb (Timing Release: how much the cut
-    // has let go instead), ramped per chunk. Drive sets the character only; Mix x a sets how much of it you hear.
+    // Each group's amount a (0..1) = its cut / kFxFullCutDb (Timing Release: how much the cut has let go instead),
+    // held for Tail after it falls, then fading in 120 ms; ramped per chunk. With no key there is no effect, ever. Drive sets the character only; Mix x a sets how much of it you hear.
     //   Drive, Crush, Ring REPLACE the edge band (as it is after the cut) by its processed version, Mix x a being the
     //   dry/wet of that band: the duck stays, the ducked edge changes its sound.
     //   Drive: a soft saturator, level-normalised: Drive 0 nearly clean, 100 almost square, with some even colour.
@@ -637,7 +643,8 @@ private:
         int groups = 0;
         int b0[2] = {}, b1[2] = {};   // band range of each group
         float hz[2] = {};             // its edge frequency (Ring carrier; Bloom's high-pass is hz[0])
-        float drive = 0.0f, follow = 0.0f, mix = 0.0f;
+        float drive = 0.0f, mix = 0.0f;
+        int tail = 0;                 // samples
         bool swell = false;
     };
 
@@ -673,7 +680,7 @@ private:
             highEdge(f.b0[0], f.b1[0]); f.hz[0] = hiHz;
         }
         f.drive = get(kFxDrive) * 0.01f;
-        f.follow = get(kFxFollow) * 0.01f;
+        f.tail = (int)(get(kFxTail) * 0.001f * sr);
         f.mix = get(kFxMix) * 0.01f;
         f.swell = getInt(kFxTiming) == kTimingRelease;
         if (f.type == kFxBloom && f.hz[0] != fxBloomHz_)
@@ -701,7 +708,11 @@ private:
             // the recent peak of the cut follows it up at once and falls with a 250 ms time constant
             fxPeak_[g] = std::fmax(c, fxPeak_[g] * std::exp(-(float)m / (0.25f * sr)));
             if (f.swell) c = mpc::clamp(2.0f * (fxPeak_[g] - c), 0.0f, 1.0f);
-            const float amt = (1.0f - f.follow) + f.follow * c;
+            // Tail: a new high is taken at once and held for Tail; then the hold fades towards the cut (120 ms)
+            if (c >= fxTail_[g]) { fxTail_[g] = c; fxTailLeft_[g] = f.tail; }
+            else if (fxTailLeft_[g] > 0) fxTailLeft_[g] -= m;
+            else fxTail_[g] = c + (fxTail_[g] - c) * std::exp(-(float)m / (0.12f * sr));
+            const float amt = f.tail > 0 ? fxTail_[g] : c;
             const float target = f.mix * amt;              // the wet share (Bloom: the level of the overtones)
             const float w0 = fxLevel_[g], dw = (target - w0) / (float)m;
             fxLevel_[g] = target;
@@ -841,7 +852,8 @@ private:
     {
         for (int g = 0; g < 2; ++g)
         {
-            fxLevel_[g] = fxEnv_[g] = fxPhase_[g] = fxPeak_[g] = fxHoldCount_[g] = 0.0f;
+            fxLevel_[g] = fxEnv_[g] = fxPhase_[g] = fxPeak_[g] = fxHoldCount_[g] = fxTail_[g] = 0.0f;
+            fxTailLeft_[g] = 0;
             fxHold_[g][0] = fxHold_[g][1] = 0.0f;
             fxDc_[g][0] = fxDc_[g][1] = 0.0f;
             fxHp_[g][0].reset(); fxHp_[g][1].reset();
@@ -1139,6 +1151,8 @@ private:
     // Edge FX state: per group, its intensity, envelope, Ring phase and DC blockers; Bloom's high-pass per channel.
     float fxLevel_[2] = {}, fxEnv_[2] = {}, fxPhase_[2] = {}, fxDc_[2][2] = {};
     float fxPeak_[2] = {};                     // the recent peak of each group's cut (Timing Release)
+    float fxTail_[2] = {};                     // each group's strength as Tail holds it
+    int fxTailLeft_[2] = {};                   // samples of Tail left
     float fxHoldCount_[2] = {}, fxHold_[2][2] = {};   // Crush: samples left to hold, the held values
     Biquad fxHp_[2][2];
     float fxBloomHz_ = -1.0f, fxGlowMax_ = 0.0f, fxAmtMax_ = 0.0f;

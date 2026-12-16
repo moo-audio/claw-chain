@@ -455,14 +455,14 @@ int main(int argc, char** argv)
 
     // 10. Edge FX (page FX). Two Targets on one link hear the same bass (55 Hz, harmonics 1..12) with Low..High
     //     20..630 Hz, Amount 60%: one with the effect, one without. Their difference is what the effect adds.
-    //     a) Follow 100%, no key: nothing is added (the effect only plays while the key cuts);
+    //     a) no key: nothing is added (the effect only ever plays while the key cuts, or Tail after it);
     //     b) kick hits: the effect works during the hits, much less between them; Drive / Ring / Crush replace the
     //        ducked edge, so the track's level on the hits stays within 3 dB of no effect (the duck is kept);
-    //     c) Follow 0%: Drive plays between hits too; d) never anything wild (no NaN, peaks stay sane).
+    //     c) Tail holds it after the hit; d) never anything wild (no NaN, peaks stay sane).
     {
-        enum { kFx = 112, kFxEdge = 113, kFxDrive = 114, kFxFollow = 115, kFxMix = 116, kFxGlow = 117, kFxTiming = 118, kFxWidth = 122 };
+        enum { kFx = 112, kFxEdge = 113, kFxDrive = 114, kFxTail = 149, kFxMix = 116, kFxGlow = 117, kFxTiming = 118, kFxWidth = 122 };
         const char* names[5] = { "Off", "Drive", "Bloom", "Ring", "Crush" };
-        auto runFx = [&](int type, float follow, bool key, double& onDb, double& offDb, double& glow, double& peak,
+        auto runFx = [&](int type, float tail, bool key, double& onDb, double& offDb, double& glow, double& peak,
                          bool swell = false, double* afterDb = nullptr, double* keepDb = nullptr,
                          float width = 0.0f)
         {
@@ -480,7 +480,7 @@ int main(int argc, char** argv)
             fx.e->setParameter(fx.e, kFxTiming, swell ? 1.0f : 0.0f);
             fx.e->setParameter(fx.e, kFxWidth, width);
             fx.e->setParameter(fx.e, kFxDrive, 0.8f);
-            fx.e->setParameter(fx.e, kFxFollow, follow);
+            fx.e->setParameter(fx.e, kFxTail, tail);   // normalized: 1 = 2 s
             fx.e->setParameter(fx.e, kFxMix, 1.0f);
             double sOn = 0, sOff = 0, sAfter = 0, pOn = 0, fOn = 0; long nOn = 0, nOff = 0, nAfter = 0;
             glow = 0; peak = 0;
@@ -514,12 +514,12 @@ int main(int argc, char** argv)
         for (int type = 1; type <= 4; ++type)
         {
             double on, off, glow, peak;
-            runFx(type, 1.0f, false, on, off, glow, peak);
+            runFx(type, 0.0f, false, on, off, glow, peak);
             char what[80];
-            std::snprintf(what, sizeof(what), "FX %s, Follow 100%%, no key: adds nothing", names[type]);
+            std::snprintf(what, sizeof(what), "FX %s, no key: adds nothing", names[type]);
             check(on < -80.0 && off < -80.0, what, on, off);
             double keep = 0;
-            runFx(type, 1.0f, true, on, off, glow, peak, false, nullptr, &keep);
+            runFx(type, 0.0f, true, on, off, glow, peak, false, nullptr, &keep);
             if (type == 2)   // Bloom adds overtones
             {
                 std::snprintf(what, sizeof(what), "FX %s: added on hits, not between them", names[type]);
@@ -532,16 +532,21 @@ int main(int argc, char** argv)
             }
             std::printf("      glow %.2f  peak %.2f  track level on hits vs no FX %+.2f dB\n", glow, peak, keep);
         }
+        // c) Tail: with no key, even Tail 2 s adds nothing; on hits, Tail 1 s keeps the effect going after the hit
+        //    (0.40..0.50 s, where Tail 0 has let go) well above Tail 0
         {
-            double on, off, glow, peak;
-            runFx(1, 0.0f, false, on, off, glow, peak);
-            check(on > -40.0 && off > -40.0 && peak < 3.0, "FX Drive, Follow 0%: plays with no key too", on, off);
+            double on, off, glow, peak, off0, off1;
+            runFx(1, 1.0f, false, on, off, glow, peak);
+            check(on < -80.0 && off < -80.0, "FX Drive, Tail 2 s, no key: adds nothing", on, off);
+            runFx(1, 0.0f, true, on, off0, glow, peak);
+            runFx(1, 0.5f, true, on, off1, glow, peak);
+            check(off1 > off0 + 8.0 && peak < 3.0, "FX Drive: Tail 1 s plays on between hits (dB)", off1, off0);
         }
         // f) Width: Drive on the top edge reaches further into the range at Width 100% than at 0%
         {
             double on0, on1, off, glow, peak;
-            runFx(1, 1.0f, true, on0, off, glow, peak);
-            runFx(1, 1.0f, true, on1, off, glow, peak, false, nullptr, nullptr, 1.0f);
+            runFx(1, 0.0f, true, on0, off, glow, peak);
+            runFx(1, 0.0f, true, on1, off, glow, peak, false, nullptr, nullptr, 1.0f);
             check(on1 > on0 + 3.0, "FX Drive: Width 100% works on more than Width 0% (dB)", on1, on0);
         }
         // i) programs: Kick vs Bass is Amount 70 with no effect; Ring Pump brings its Ring setting; going back to
@@ -653,10 +658,10 @@ int main(int argc, char** argv)
         {
             double on, off, glow, peak, after = -200;
             char what[80];
-            runFx(type, 1.0f, false, on, off, glow, peak, true, &after);
+            runFx(type, 0.0f, false, on, off, glow, peak, true, &after);
             std::snprintf(what, sizeof(what), "FX %s, Release Swell, no key: adds nothing", names[type]);
             check(on < -80.0 && after < -80.0, what, on, after);
-            runFx(type, 1.0f, true, on, off, glow, peak, true, &after);
+            runFx(type, 0.0f, true, on, off, glow, peak, true, &after);
             std::snprintf(what, sizeof(what), "FX %s, Release Swell: after the hit > on it (after/on)", names[type]);
             check(after > (type == 2 ? -40.0 : -55.0) && after > on + 6.0 && peak < 3.0, what, after, on);
         }

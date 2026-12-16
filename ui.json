@@ -1609,7 +1609,7 @@
           }
         },
         {
-          "param": "Follow",
+          "param": "Tail",
           "widget": "knob",
           "visibleWhen": {
             "param": "Mode",
