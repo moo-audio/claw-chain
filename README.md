@@ -11,7 +11,9 @@ own range out of the pad. A live spectrum shows what is cut, and a punk cat punc
 - **Sidechain without routing**: the MPC gives insert effects no sidechain input, so two instances talk to each
   other directly (Link 1–8, one Source can feed several Targets).
 - **Frequency range control** (Low / High), Amount, Max Cut, Threshold, Attack, Release, Listen Band only.
-- **Gen1 and Gen2**: 32-bit and 64-bit MPCs (tested on an MPC Live III), MPC 3 desktop, Knob FX on the MPC Sample.
+- **Gen1 and Gen2**: 32-bit and 64-bit MPCs, MPC 3 desktop, Knob FX on the MPC Sample.
+- **Tested** (v1.0.0, 2026-12-16): MPC Live III (Gen2) standalone, MPC OS 3.11.0; MPC 3 desktop 3.11.0 on Windows.
+  Not yet tested on a Gen1 MPC or on the MPC Sample.
 
 Keywords: sidechain, spectral sidechain, multiband sidechain, frequency-range ducking, dynamic EQ, trackspacer,
 kick and bass, make room, mix space.
@@ -207,8 +209,20 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 **External Plugin Support**; папку плагина — в `VST2 Plugins` в корне USB/SD-накопителя
 (или по сети: `python sdk/tools/mpc_remote.py add .` в developer mode).
 
+## Где проверено
+
+| Версия | Где | Версия MPC | Дата |
+|---|---|---|---|
+| 1.0.0 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-16 |
+| 1.0.0 | MPC 3 desktop, Windows | 3.11.0 | 2026-12-16 |
+
+Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверялись: сборка для них есть, но на железе её никто не
+запускал. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
+
 ## Ограничения (честно)
 
+- **В микшере MPC имя обрезано** до «Claw .echain»: MPC показывает около 12 символов имени, отдельного
+  короткого имени для слота Insert у плагинов нет (`shortName` работает только на MPC Sample).
 - **Задержка ключа до одного блока** (128 сэмплов по умолчанию ≈ 3 мс): треки обрабатываются по очереди,
   и если Target обработан раньше Source, он видит ключ предыдущего блока. На слух при Attack ≥ 1 ms незаметно.
 - Один Source на Link. Второй Source с тем же Link показывает **Link Busy** и не отправляет.
