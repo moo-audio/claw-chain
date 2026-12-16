@@ -6,7 +6,7 @@
 The SDK is looked up in $MPC_SDK, ./sdk, ../mpc-plugin-builder-sdk and ../sdk/mpcsdk.
 
 Two touch pages. Q-Links belong to a page, not to a mode, so MAIN has Q-Links only in its Setup column (Mode, Link,
-Listen, Level: what both modes use) and SHAPE has the Target's knobs around the live spectrum.
+Listen, Level: what both modes use) and CARVE has the Target's knobs around the live spectrum.
 
 MAIN: the Setup column, and a monitor over the other three columns.
   page_main.png      background: Setup panel; Monitor panel with the band view, the envelope graph, KEY / CUT meters
@@ -19,10 +19,10 @@ MAIN: the Setup column, and a monitor over the other three columns.
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
-SHAPE: Band knobs | live spectrum (32 bands) | Dynamics knobs and the Live view switch.
-  page_shape.png     background: panels, grid, frequency labels, the Live view note
+CARVE: Band knobs | live spectrum (32 bands) | Dynamics knobs and the Live view switch.
+  page_carve.png     background: panels, grid, frequency labels, the Live view note
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
-  ruler_source.png, legend_*.png, shape_cover_*.png   static, per Mode
+  ruler_source.png, legend_*.png, carve_cover_*.png   static, per Mode
   spec_out.png       64 frames: a band's bar after the cut; 0-31 grey, 32-63 lit inside Low..High
   spec_in.png        32 frames: inside the band, a red column up to the level before the cut (the cut zone)
   spec_key.png       32 frames: a band's key bar, teal to mint (Source mode)
@@ -118,7 +118,7 @@ def _freq_labels(c, x0, w, y, size, labels):
 
 def page(path):
     """MAIN: the Setup column (the page's only Q-Links) and the monitor: band view and envelope graph (they show the
-    SHAPE page's knobs), KEY / CUT meters and the cat."""
+    CARVE page's knobs), KEY / CUT meters and the cat."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _column(c, 0, "Setup")
@@ -152,7 +152,7 @@ def page(path):
 
     # where the knobs are
     c.line([(352, 452), (948, 452)], "26ffffff", 1.0)
-    c.text("Shape the cut on the SHAPE page:", 362, 474, 22, INK)
+    c.text("Set the cut on the CARVE page:", 362, 474, 22, INK)
     c.text("Low, High, Amount, Max Cut, Threshold, Attack, Release.", 362, 510, 20, MUTED)
 
     # meters: captions and scales
@@ -307,7 +307,7 @@ def source_cover(path):
     c.image().crop((QX, QY, QX + QW, QY + QH)).save(path, optimize=True)
 
 
-# ---- SHAPE page --------------------------------------------------------------------------------------------------
+# ---- CARVE page --------------------------------------------------------------------------------------------------
 SPEC = A.span_rect(1, 2)                    # x 333, y 35, 618 x 579: between the Band and Dynamics columns
 RX, RY, RW, RH = 352, 56, 580, 40           # ruler with the Low / High band edges
 GX, GY, GW, GH = 352, 104, 580, 352         # bar area
@@ -329,7 +329,7 @@ def level_y(i):
 
 
 def spectrum_page(path):
-    """SHAPE: Band knobs | the live spectrum | Dynamics knobs and Live view."""
+    """CARVE: Band knobs | the live spectrum | Dynamics knobs and Live view."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _column(c, 0, "Band")
@@ -355,8 +355,8 @@ def spectrum_page(path):
     c.save(path)
 
 
-def shape_cover_left(path):
-    """SHAPE, Mode Source: over the Band column (a Source has no band): the page background and a note."""
+def carve_cover_left(path):
+    """CARVE, Mode Source: over the Band column (a Source has no band): the page background and a note."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     x, y, w, h = A.column_rect(0)
@@ -367,8 +367,8 @@ def shape_cover_left(path):
     c.image().crop((0, 0, x + w + 6, A.PAGE_H)).save(path, optimize=True)
 
 
-def shape_cover_right(path):
-    """SHAPE, Mode Source: over the Dynamics column, leaving only the Live view switch's panel part."""
+def carve_cover_right(path):
+    """CARVE, Mode Source: over the Dynamics column, leaving only the Live view switch's panel part."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     x, y, w, h = A.column_rect(3)
@@ -478,7 +478,8 @@ def key_strip_bands(path):
 def main():
     os.makedirs(OUT, exist_ok=True)
     for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png", "source_panel.png",
-                "page_source.png", "source_note.png", "page_spectrum.png"):
+                "page_source.png", "source_note.png", "page_spectrum.png", "page_shape.png",
+                "shape_cover_l.png", "shape_cover_r.png"):
         p = os.path.join(OUT, old)
         if os.path.exists(p):
             os.remove(p)
@@ -493,9 +494,9 @@ def main():
     env_release_strip(os.path.join(OUT, "env_release.png"))
     env_threshold_strip(os.path.join(OUT, "env_threshold.png"))
     source_cover(os.path.join(OUT, "source_cover.png"))
-    spectrum_page(os.path.join(OUT, "page_shape.png"))
-    shape_cover_left(os.path.join(OUT, "shape_cover_l.png"))
-    shape_cover_right(os.path.join(OUT, "shape_cover_r.png"))
+    spectrum_page(os.path.join(OUT, "page_carve.png"))
+    carve_cover_left(os.path.join(OUT, "carve_cover_l.png"))
+    carve_cover_right(os.path.join(OUT, "carve_cover_r.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
     ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
     ruler_source(os.path.join(OUT, "ruler_source.png"))

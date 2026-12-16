@@ -202,11 +202,11 @@
       ]
     },
     {
-      "name": "SHAPE",
-      "background": "page_shape.png",
+      "name": "CARVE",
+      "background": "page_carve.png",
       "art": [
         {
-          "image": "shape_cover_l.png",
+          "image": "carve_cover_l.png",
           "x": 0,
           "y": 0,
           "w": 317,
@@ -217,7 +217,7 @@
           }
         },
         {
-          "image": "shape_cover_r.png",
+          "image": "carve_cover_r.png",
           "x": 967,
           "y": 0,
           "w": 313,
