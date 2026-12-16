@@ -473,6 +473,106 @@ def key_strip_bands(path):
     A.film_strip(frames, path)
 
 
+# ---- FX page ---------------------------------------------------------------------------------------------------
+FXD = (33, 60, 1214, 128)                   # the effect's description and sketch, inside the display
+FGX, FGY, FGW, FGH = 33, 222, 1214, 40      # the glow meter (follows FX Glow): 1214 x 40 x 4 x 32 = 6.2 MB
+FX_FRAMES = 32
+FX_COVER_Y = 0
+FX_TEXT = {
+    "off":   ("OFF", "No effect. Pick Drive, Bloom or Ring below.",
+              "Each one colours the edge of the ducked range, as hard as the key ducks it."),
+    "drive": ("DRIVE", "The edge grits and thickens on every hit.",
+              "A soft saturator on the edge band, harder the deeper the cut."),
+    "bloom": ("BLOOM", "What the key cuts away comes back as overtones.",
+              "The ducked sound is folded into harmonics above the inner edge: it changes colour, not just level."),
+    "ring":  ("RING", "The edge rings like a bell on every hit.",
+              "Ring modulation at the edge frequency, gliding up as the cut deepens."),
+}
+
+
+def _fx_sketch(c, kind, x, y, w, h):
+    """A small picture of the spectrum: the ducked zone (mint) and what the effect adds at its edge (pink)."""
+    c.panel((x, y, w, h), radius=8, fill="ff050407", outline="30ffffff")
+    base = y + h - 14
+    zx0, zx1 = x + 18, x + w * 0.56
+    top = y + 22
+    c.polygon([(zx0, top), (zx1, top), (zx1, base), (zx0, base)], fill=A.with_alpha(CUT, 60))
+    c.line([(zx0, base - 20), (zx1, base - 20)], CUT, 2.5)                        # the ducked level
+    c.line([(zx0, top), (zx1, top)], A.with_alpha(CUT, 140), 1.5)                  # before
+    c.line([(zx1, top), (x + w - 14, top + 8)], DIM, 2.0)                         # the rest of the track
+    ex = zx1
+    if kind == "drive":
+        pts = [(ex - 34 + i * 6, top - 6 + (9 if i % 2 else -9)) for i in range(12)]
+        c.line(pts, PINK, 2.5, glow=3.0)
+    elif kind == "bloom":
+        for k, hgt in enumerate((44, 30, 20, 13)):
+            hx = ex + 20 + k * 26
+            c.line([(hx, base), (hx, base - hgt - 20)], PINK, 3.0, glow=2.5)
+    elif kind == "ring":
+        for d, hgt in ((-26, 26), (26, 26), (-52, 14), (52, 14)):
+            c.line([(ex + d, base), (ex + d, base - hgt - 20)], PINK, 3.0, glow=2.5)
+    if kind != "off":
+        c.line([(ex, y + 10), (ex, base)], A.with_alpha(PINK, 200), 1.5)
+
+
+def fx_page(path):
+    """FX: a display with the chosen effect's description and the glow meter; under it the Effect row (FX, Edge)
+    and the Amount row (Drive, Follow, Mix). Each row is one Q-Link group."""
+    c = A.Canvas(A.PAGE_W, A.PAGE_H)
+    _bg(c)
+    _display(c, SPEC, "Edge FX")
+    c.text("GLOW", FGX, FGY - 30, 20, INK, "SemiBold")
+    c.text("how strong the effect is right now", FGX + FGW, FGY - 28, 18, MUTED, "Regular", "ra")
+    c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    _row_panel(c, A.row_rect(2, 0, 1, pad=ROW_PAD), "Effect")
+    x, y, w, h = A.row_rect(2, 2, 3, pad=ROW_PAD)
+    c.text("Inner: the edge nearer the middle", x + 6, y + 14, 19, MUTED)
+    c.text("Both: bottom and top edge", x + 6, y + 44, 19, MUTED)
+    c.text("Zone: all of Low..High", x + 6, y + 74, 19, MUTED)
+    _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Amount")
+    x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
+    c.text("Follow 100%: only while", x + 6, y + 14, 19, MUTED)
+    c.text("the key cuts. 0%: always.", x + 6, y + 44, 19, MUTED)
+    c.save(path)
+
+
+def fx_desc(path, kind):
+    x, y, w, h = FXD
+    c = A.Canvas(w, h)
+    title, line1, line2 = FX_TEXT[kind]
+    c.text(title, 0, 4, 30, PINK if kind != "off" else MUTED, "SemiBold")
+    c.text(line1, 0, 50, 24, INK)
+    c.text(line2, 0, 88, 19, MUTED)
+    _fx_sketch(c, kind, w - 330, 0, 330, h)
+    c.save(path)
+
+
+def fx_glow_strip(path):
+    frames = []
+    segs = 48
+    sw = FGW / segs
+    for k in range(FX_FRAMES):
+        lit = int(round(k / (FX_FRAMES - 1) * segs))
+        c = A.Canvas(FGW, FGH)
+        for s_ in range(segs):
+            col = A.mix(LIT_A, PINK, s_ / (segs - 1)) if s_ < lit else "1effffff"
+            c.rect((s_ * sw + 1.5, 4, sw - 3, FGH - 8), col)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+def fx_cover(path):
+    """FX, Mode Key: a Key has no ducked range, so no edge to colour."""
+    c = A.Canvas(A.PAGE_W, A.PAGE_H)
+    _bg(c)
+    _display(c, SPEC, "Edge FX")
+    x = A.SLOT_X[0]
+    c.text("KEY", x + 10, 90, 22, PINK, "SemiBold")
+    c.text("Edge FX colours the range a Target ducks.", x + 10, 128, 24, INK)
+    c.text("Set it on the Target track; a Key passes its sound through as it is.", x + 10, 166, 20, MUTED)
+    c.save(path)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png", "source_panel.png",
@@ -502,6 +602,11 @@ def main():
     bar_strip(os.path.join(OUT, "spec_out.png"))
     ghost_strip(os.path.join(OUT, "spec_in.png"))
     key_strip_bands(os.path.join(OUT, "spec_key.png"))
+    fx_page(os.path.join(OUT, "page_fx.png"))
+    for kind in FX_TEXT:
+        fx_desc(os.path.join(OUT, "fx_%s.png" % kind), kind)
+    fx_glow_strip(os.path.join(OUT, "fx_glow.png"))
+    fx_cover(os.path.join(OUT, "fx_cover.png"))
     for name in sorted(os.listdir(OUT)):
         print("  assets/" + name)
 

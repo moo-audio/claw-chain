@@ -453,6 +453,74 @@ int main(int argc, char** argv)
         lone.close();
     }
 
+    // 10. Edge FX (page FX). Two Targets on one link hear the same bass (55 Hz, harmonics 1..12) with Low..High
+    //     20..630 Hz, Amount 60%: one with the effect, one without. Their difference is what the effect adds.
+    //     a) Follow 100%, no key: nothing is added (the effect only plays while the key cuts);
+    //     b) kick hits: something clearly added during the hits, much less between them; the glow meter lights;
+    //     c) Follow 0%: Drive plays between hits too; d) never anything wild (no NaN, peaks stay sane).
+    {
+        enum { kFx = 112, kFxEdge = 113, kFxDrive = 114, kFxFollow = 115, kFxMix = 116, kFxGlow = 117 };
+        const char* names[4] = { "Off", "Drive", "Bloom", "Ring" };
+        auto runFx = [&](int type, float follow, bool key, double& onDb, double& offDb, double& glow, double& peak)
+        {
+            Inst ks, plain, fx;
+            ks.open(entry); plain.open(entry); fx.open(entry);
+            ks.e->setParameter(ks.e, kMode, 1.0f);
+            for (Inst* t : { &ks, &plain, &fx }) t->e->setParameter(t->e, kLink, 5.0f / 7.0f);   // link 6
+            for (Inst* t : { &plain, &fx })
+            {
+                t->e->setParameter(t->e, kAmount, 0.6f);
+                t->e->setParameter(t->e, kLow, 0.0f);
+                t->e->setParameter(t->e, kHigh, logNorm(630.0f, 20.0f, 20000.0f));
+            }
+            fx.e->setParameter(fx.e, kFx, type / 3.0f);
+            fx.e->setParameter(fx.e, kFxDrive, 0.8f);
+            fx.e->setParameter(fx.e, kFxFollow, follow);
+            fx.e->setParameter(fx.e, kFxMix, 1.0f);
+            double sOn = 0, sOff = 0; long nOn = 0, nOff = 0;
+            glow = 0; peak = 0;
+            for (long frame = 0; frame < (long)(3 * kSr); frame += kBlock)
+            {
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    const double t = (frame + i) / kSr, ph = std::fmod(t, 0.5);
+                    ks.l[i] = ks.r[i] = key && ph < 0.12 ? (float)(0.8 * std::exp(-ph * 10) * std::sin(2 * kPi * 60 * t)) : 0.0f;
+                    double v = 0; for (int h = 1; h <= 12; ++h) v += std::sin(2 * kPi * 55 * h * t) / h;
+                    plain.l[i] = plain.r[i] = fx.l[i] = fx.r[i] = (float)(0.25 * v);
+                }
+                ks.run(); plain.run(); fx.run();
+                glow = std::max(glow, (double)fx.e->getParameter(fx.e, kFxGlow));
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    const double t = (frame + i) / kSr; if (t < 0.5) continue;
+                    const double ph = std::fmod(t, 0.5), d = fx.l[i] - plain.l[i];
+                    if (!std::isfinite(fx.l[i])) peak = 1e9;
+                    peak = std::max(peak, (double)std::fabs(fx.l[i]));
+                    if (ph > 0.01 && ph < 0.12) { sOn += d * d; ++nOn; } else if (ph > 0.40) { sOff += d * d; ++nOff; }
+                }
+            }
+            onDb = db(std::sqrt(sOn / nOn)); offDb = db(std::sqrt(sOff / nOff));
+            ks.close(); plain.close(); fx.close();
+        };
+        for (int type = 1; type <= 3; ++type)
+        {
+            double on, off, glow, peak;
+            runFx(type, 1.0f, false, on, off, glow, peak);
+            char what[80];
+            std::snprintf(what, sizeof(what), "FX %s, Follow 100%%, no key: adds nothing", names[type]);
+            check(on < -80.0 && off < -80.0, what, on, off);
+            runFx(type, 1.0f, true, on, off, glow, peak);
+            std::snprintf(what, sizeof(what), "FX %s: added on hits, not between them", names[type]);
+            check(on > -30.0 && on > off + 12.0 && glow > 0.5 && peak < 3.0, what, on, off);
+            std::printf("      glow %.2f  peak %.2f\n", glow, peak);
+        }
+        {
+            double on, off, glow, peak;
+            runFx(1, 0.0f, false, on, off, glow, peak);
+            check(on > -30.0 && off > -30.0 && peak < 3.0, "FX Drive, Follow 0%: plays with no key too", on, off);
+        }
+    }
+
     std::printf("\nResult: %s (%d failure%s)\n", fails ? "FAIL" : "PASS", fails, fails == 1 ? "" : "s");
     return fails ? 1 : 0;
 }

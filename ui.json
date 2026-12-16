@@ -1218,6 +1218,129 @@
           "widget": "switch"
         }
       ]
+    },
+    {
+      "name": "FX",
+      "background": "page_fx.png",
+      "art": [
+        {
+          "image": "fx_off.png",
+          "x": 33,
+          "y": 60,
+          "w": 1214,
+          "h": 128,
+          "visibleWhen": {
+            "param": "FX",
+            "choice": "Off"
+          }
+        },
+        {
+          "image": "fx_drive.png",
+          "x": 33,
+          "y": 60,
+          "w": 1214,
+          "h": 128,
+          "visibleWhen": {
+            "param": "FX",
+            "choice": "Drive"
+          }
+        },
+        {
+          "image": "fx_bloom.png",
+          "x": 33,
+          "y": 60,
+          "w": 1214,
+          "h": 128,
+          "visibleWhen": {
+            "param": "FX",
+            "choice": "Bloom"
+          }
+        },
+        {
+          "image": "fx_ring.png",
+          "x": 33,
+          "y": 60,
+          "w": 1214,
+          "h": 128,
+          "visibleWhen": {
+            "param": "FX",
+            "choice": "Ring"
+          }
+        },
+        {
+          "image": "fx_glow.png",
+          "x": 33,
+          "y": 222,
+          "w": 1214,
+          "h": 40,
+          "param": "FX Glow",
+          "frames": 32
+        },
+        {
+          "image": "fx_cover.png",
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 628,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        }
+      ],
+      "controls": [
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        {
+          "param": "FX",
+          "widget": "switch",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Edge",
+          "widget": "switch",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        "empty",
+        "empty",
+        {
+          "param": "Drive",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Follow",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Mix",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        "empty"
+      ]
     }
   ]
 }

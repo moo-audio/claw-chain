@@ -65,7 +65,7 @@ struct Inst
 
 struct Measure { double src, tgt, updatesPerSec; };
 
-static Measure run(EntryProc entry, float meters, float low, float high, double audioSeconds)
+static Measure run(EntryProc entry, float meters, float low, float high, double audioSeconds, float fx = 0.0f, float edge = 0.0f)
 {
     Inst src, tgt;
     src.open(entry); tgt.open(entry);
@@ -73,6 +73,8 @@ static Measure run(EntryProc entry, float meters, float low, float high, double 
     for (Inst* i : { &src, &tgt }) i->e->setParameter(i->e, kMeters, meters);
     tgt.e->setParameter(tgt.e, kLow, low);
     tgt.e->setParameter(tgt.e, kHigh, high);
+    tgt.e->setParameter(tgt.e, 112, fx);     // Edge FX type (0 Off .. 1 Ring)
+    tgt.e->setParameter(tgt.e, 113, edge);   // Edge FX edge (0 Inner .. 1 Zone)
     uint32_t noise = 1;
     const long total = (long)(audioSeconds * kSr);
     long frame = 0;
@@ -126,6 +128,19 @@ int main(int argc, char** argv)
             std::printf("%-27s %-7s %9.3f%% %9.3f%% %14.0f\n", c.name, meters > 0.5f ? "On" : "Off", best.src, best.tgt,
                         best.updatesPerSec);
         }
+    // Edge FX on the full range, Meters on: each effect on the inner edge, and Drive over the whole zone (the most work).
+    struct FxCase { const char* name; float fx, edge; } fxCases[] = { { "+ FX Drive, Inner", 1.0f / 3, 0.0f },
+        { "+ FX Bloom (zone)", 2.0f / 3, 0.0f }, { "+ FX Ring, Inner", 1.0f, 0.0f }, { "+ FX Drive, Zone", 1.0f / 3, 1.0f } };
+    for (const FxCase& f : fxCases)
+    {
+        Measure best{ 1e9, 1e9, 0 };
+        for (int rep = 0; rep < 5; ++rep)
+        {
+            const Measure m = run(entry, 1.0f, 0.0f, 1.0f, 10.0, f.fx, f.edge);
+            if (m.src + m.tgt < best.src + best.tgt) best = m;
+        }
+        std::printf("%-27s %-7s %9.3f%% %9.3f%% %14.0f\n", f.name, "On", best.src, best.tgt, best.updatesPerSec);
+    }
     std::printf("\n%% = time spent in the plugin per second of audio, on one core of this computer.\n");
     return 0;
 }
