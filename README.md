@@ -150,8 +150,8 @@ Hat Hole, Full Pump, Gentle Glue.
 ## Сборка
 
 ```
-git clone --recurse-submodules https://github.com/mikhail-eremin/ducker-pro.git
-cd ducker-pro
+git clone --recurse-submodules https://github.com/mikhail-eremin/claw-sidechain.git
+cd claw-sidechain
 ```
 
 Windows (PowerShell):
