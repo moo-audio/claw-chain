@@ -1,0 +1,20 @@
+{
+  "id": "claw-sidechain",
+  "name": "Claw Sidechain",
+  "author": "moo-audio",
+  "repo": "moo-audio/claw-sidechain",
+  "kind": "effect",
+  "style": "dynamics",
+  "tags": [
+    "sidechain",
+    "ducker",
+    "spectral",
+    "multiband",
+    "dynamic-eq",
+    "mixing",
+    "pumping"
+  ],
+  "license": "MIT",
+  "summary": "Spectral sidechain ducker for MPC, in the spirit of Trackspacer: a Key instance on the kick or vocal track pushes every Target instance on the same Link down inside a Low..High range, deepest where the key is loudest. 12 bands, Amount, Threshold, Attack/Release, live spectrum, edge FX with LFO. Needs MPC OS 3.10.1+ with External Plugin Support.",
+  "screenshot": "https://raw.githubusercontent.com/moo-audio/claw-sidechain/v1.0.0/docs/screenshots/catalog-card.png"
+}

@@ -105,7 +105,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 
 ### Страница MONITOR — живой спектр (раньше CARVE)
 
-![Spectrum](docs/screenshots/carve-target.png)
+![Spectrum](docs/screenshots/monitor-target.png)
 
 32 полосы от 20 Гц до 20 кГц, 25 обновлений в секунду. Мелкое дрожание между соседними окнами сглажено (столбик не моргает), настоящий
 подъём виден сразу, а когда звук пропадает, столбик гаснет за ~0.1–0.2 с, без ложного «хвоста». Мятная зона подавления не сглаживается:
@@ -125,7 +125,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 
 **Key** показывает спектр своего звука (ключа, как он уходит в Link) столбиками от бирюзового к мятному — холодные цвета, чтобы его экран нельзя было спутать с тёплыми столбиками Target.
 
-![Spectrum, Key](docs/screenshots/carve-key.png)
+![Spectrum, Key](docs/screenshots/monitor-key.png)
 
 Как это сделано: у плагинов MPC нет своего окна, экран — это JSON и картинки, привязанные к параметрам. Плагин
 25 раз в секунду **в один и тот же момент** копирует последние 1024 сэмпла (23 ms) ключа, своего входа и выхода,
@@ -313,7 +313,8 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 ## Скриншоты
 
 Все картинки экрана лежат в `docs/screenshots/` (1280 × 628, примерно 2:1, как карточка каталога Open MPC):
-`main-target.png`, `main-key.png`, `carve-target.png`, `carve-key.png`, `fx-target.png`. Их рисует `preview_ui.py` из SDK по
+`main-target.png`, `main-key.png`, `monitor-target.png`, `monitor-key.png`, `fx-target.png`. `catalog-card.png` — та же главная страница в
+1280 × 640 (ровно 2:1) для карточки каталога. Их рисует `preview_ui.py` из SDK по
 настоящим файлам экрана; на картинках спектра — примерные уровни, на MPC столбики живые.
 
 ## Где проверено
@@ -325,6 +326,23 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 
 Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверялись: сборка для них есть, но на железе её никто не
 запускал. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
+
+## Каталог Open MPC
+
+Плагин подаётся в каталог [open-mpc/mpc-vst-plugins](https://github.com/open-mpc/mpc-vst-plugins) как сборка SDK:
+каталог сам перепаковывает её под Gen1 (armv7) и Gen2 (aarch64).
+
+- **Релиз:** GitHub release `v1.0.0` (не prerelease) с одним файлом `claw-sidechain-1.0.0-mpc-sdk.zip` — это
+  `dist/claw-sidechain-1.0.0-mpc.zip` из `tools/package.py` SDK, переименованный. Внутри папка
+  `Moo - VST - Claw Sidechain/` с `plugin.json` (`file32` + `file64`), `version.xml` и `Plugin Skins/TUI.json`.
+  Теги не переиспользовать: пересозданный релиз ломает SHA-256 в PR каталога.
+- **Запись каталога:** `docs/catalog/claw-sidechain.json` — её копия уходит PR-ом в `catalog/plugins/claw-sidechain.json`.
+  Картинка в ней ссылается на `catalog-card.png` по тегу `v1.0.0`, не по ветке.
+- **Verified Gen2:** считается каталогом каждую ночь: у последнего стабильного релиза есть запись в `tested.json`
+  (в корне репозитория) с устройством, где в названии есть «Gen2». Gen1 не проверялся, поэтому для Gen1 плагин
+  будет просто «Listed».
+- **Новая версия:** поднять `version` в `plugin.json`, проверить на устройстве, добавить запись в `tested.json`,
+  выпустить релиз с новым тегом.
 
 ## Ограничения (честно)
 

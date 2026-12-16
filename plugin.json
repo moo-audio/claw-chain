@@ -42,6 +42,6 @@
   "file64": "VST/claw-sidechain-arm64.so",
   "description": "Frequency-range sidechain (spectral, 12 bands, trackspacer-style): a Key instance on the key track pushes every Target instance on the same link down inside Low..High, deepest where the key's spectrum is loudest.",
   "author": "Moo",
-  "url": "",
+  "url": "https://github.com/moo-audio/claw-sidechain",
   "license": "MIT"
 }
