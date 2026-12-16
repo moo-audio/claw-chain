@@ -66,7 +66,7 @@ CUT_A, CUT_B = "ffff9a3c", "ffff3b5c"       # cut meter (orange -> red)
 DISP = A.span_rect(3, 3)                    # x 973, y 35, 298 x 579
 BX, BY, BW, BH = 412, 9, 214, 20           # band view: small, in the heading row of the Band group
 # Source layout: one wide panel over Band, Dynamics and Monitor (their controls are hidden on a Source), with the
-# cat big in the middle and a footer row: KEY meter | Meters switch (its fixed slot) | a note.
+# cat big in the middle and a footer row: KEY meter | a note.
 QX, QY, QW, QH = 322, 0, 958, 628           # the cover, page coordinates (columns 1..3 and their headings)
 GX2, GY2, GW2, GH2 = 562, 86, 480, 388      # the cat (16 frames: 480 x 388 x 4 x 16 = 11.9 MB)
 SKX, SKY = 352, 532                         # KEY meter on a Source
@@ -76,6 +76,12 @@ SX, SY, SW, SH = 988, 216, 268, 392         # the cat's stage
 DW, DH = SW - 2, 340                        # the cat picture (follows Duck), at the bottom of the stage:
 DX, DY = SX + 1, SY + SH - 1 - DH           #   266 x 340 x 4 x 32 frames = 11.6 MB, under the 12 MB per strip
 TX, TY, TW, TH = 1132, 2, 136, 30           # status, in the column's heading row
+# Envelope graph in the Dynamics group (the slot Meters had): attack | hold | release, and the threshold line.
+EX, EY, EW, EH = 676, 508, 252, 88
+EAW, EHW = 92, 18                           # attack part, hold part; release takes the rest
+ERW = EW - EAW - EHW
+E_TOP, E_BOT = 22, EH - 6                   # curve from E_BOT (nothing) up to E_TOP (full)
+ENV_FRAMES = 32
 F_LO, F_HI = 20.0, 20000.0
 BAND_FRAMES, METER_FRAMES = 64, 25
 
@@ -100,13 +106,26 @@ def page(path, col_titles):
     c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
     c.heading("Monitor", x + 12, 9, PINK, 17, rule_to=TX - 6)
 
-    # band view: lit everywhere (the masks darken what is outside Low..High)
-    c.panel((BX - 2, BY - 2, BW + 4, BH + 4), radius=5, fill="ff000000", outline="40ffffff")
-    c.gradient(BAND_A, BAND_B, rect=(BX, BY, BW, BH), horizontal=True)
-    c.rect((BX, BY, BW, BH), "50140c14")
+    # band view, in the style of the envelope graph: a bright line with a soft fill on black; the masks dim what
+    # is outside Low..High
+    c.panel((BX - 2, BY - 2, BW + 4, BH + 4), radius=5, fill="ff000000", outline="30ffffff")
     for f in (100, 1000, 10000):
         gx = BX + fx(f)
-        c.line([(gx, BY + BH * 0.55), (gx, BY + BH)], "70000000", 1.0)
+        c.line([(gx, BY), (gx, BY + BH)], "1cffffff", 1.0)
+    c.gradient(A.with_alpha(BAND_A, 110), A.with_alpha(BAND_B, 110), rect=(BX, BY + 5, BW, BH - 5), horizontal=True)
+    c.line([(BX, BY + 5), (BX + BW, BY + 5)], BAND_B, 2.0, glow=2.0)
+
+    # envelope graph (Target): box, grid, the hold part; attack, release and threshold are strips over it
+    c.panel((EX - 2, EY - 2, EW + 4, EH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    for gy in (E_TOP, (E_TOP + E_BOT) / 2):
+        c.line([(EX, EY + gy), (EX + EW, EY + gy)], "14ffffff", 1.0)
+    for gx in (EAW, EAW + EHW):
+        c.line([(EX + gx, EY + E_TOP - 4), (EX + gx, EY + EH)], "1cffffff", 1.0)
+    c.text("ATTACK", EX + 6, EY + 3, 15, MUTED, "SemiBold")
+    c.text("RELEASE", EX + EW - 6, EY + 3, 15, MUTED, "SemiBold", "ra")
+    c.polygon([(EX + EAW, EY + E_TOP), (EX + EAW + EHW, EY + E_TOP), (EX + EAW + EHW, EY + E_BOT), (EX + EAW, EY + E_BOT)],
+              fill=A.with_alpha(PINK, 60))
+    c.line([(EX + EAW, EY + E_TOP), (EX + EAW + EHW, EY + E_TOP)], PINK, 2.0, glow=2.0)
 
     # meters: captions and scales
     c.text("KEY", KX, KY - 30, 22, INK, "SemiBold")
@@ -133,10 +152,66 @@ def mask_strip(path, low_side):
         if not low_side and x < BW - 0.5:
             c.rect((x, 0, BW - x, BH), "e0060509")
         hx = min(max(x, 2), BW - 2)
-        c.line([(hx, 0), (hx, BH)], INK, 2.0, glow=2.0, glow_colour=PINK)
+        c.line([(hx, 0), (hx, BH)], INK, 1.5, glow=2.0, glow_colour=PINK)
         tw = 6                                 # a small tab at the top, pointing into the band
         tip = hx + tw if low_side else hx - tw
         c.polygon([(hx, 0), (tip, 0), (hx, tw)], fill=INK)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+def _env_curve(c, w, pts):
+    """One envelope part: soft fill under the curve and the bright line (same look as the band view)."""
+    c.polygon(pts + [(w, E_BOT), (0, E_BOT)], fill=A.with_alpha(PINK, 60))
+    c.line(pts, PINK, 2.0, glow=2.0)
+
+
+def env_attack_strip(path):
+    """Attack: how the cut rises when the key comes in. Window 100 ms; the curve is the one-pole rise for the
+    Attack time (0.5..100 ms, log), scaled to reach the top at the end of the window."""
+    frames = []
+    for k in range(ENV_FRAMES):
+        tau = 0.5 * (100.0 / 0.5) ** (k / (ENV_FRAMES - 1))
+        T = 100.0
+        c = A.Canvas(EAW, EH)
+        pts = []
+        for i in range(0, EAW * 2 + 1):
+            t = i / (EAW * 2) * T
+            v = (1 - math.exp(-t / tau)) / (1 - math.exp(-T / tau))
+            pts.append((i / 2, E_BOT - v * (E_BOT - E_TOP)))
+        _env_curve(c, EAW, pts)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+def env_release_strip(path):
+    """Release: how the cut lets go when the key stops. Window 1 s; one-pole fall for the Release time
+    (10..1000 ms, log)."""
+    frames = []
+    for k in range(ENV_FRAMES):
+        tau = 10.0 * (1000.0 / 10.0) ** (k / (ENV_FRAMES - 1))
+        T = 1000.0
+        c = A.Canvas(ERW, EH)
+        pts = []
+        for i in range(0, ERW * 2 + 1):
+            t = i / (ERW * 2) * T
+            pts.append((i / 2, E_BOT - math.exp(-t / tau) * (E_BOT - E_TOP)))
+        _env_curve(c, ERW, pts)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+def env_threshold_strip(path):
+    """Threshold (-60..0 dB) as a dashed line across the graph: the key has to rise above it to cut."""
+    frames = []
+    for k in range(ENV_FRAMES):
+        thr = -60.0 + 60.0 * k / (ENV_FRAMES - 1)
+        y = E_BOT - (thr + 60.0) / 60.0 * (E_BOT - E_TOP)
+        c = A.Canvas(EW, EH)
+        x = 0
+        while x < EW:
+            c.line([(x, y), (min(x + 6, EW), y)], A.with_alpha(KEY_A, 230), 1.5)
+            x += 10
         frames.append(c)
     A.film_strip(frames, path)
 
@@ -201,16 +276,15 @@ def source_cover(path):
     c.text("-30", SKX + KW * 0.5, SKY - 30, 22, MUTED, "Regular", "ma")
     c.text("0 dB", SKX + KW, SKY - 30, 22, MUTED, "Regular", "ra")
     c.panel((SKX - 2, SKY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
-    c.text("This track is the key.", 1000, 512, 22, INK)
-    c.text("Targets on the same Link", 1000, 546, 20, MUTED)
-    c.text("duck under it.", 1000, 574, 20, MUTED)
+    c.text("This track is the key.", 700, 512, 22, INK)
+    c.text("Targets on the same Link duck under it.", 700, 546, 20, MUTED)
     c.image().crop((QX, QY, QX + QW, QY + QH)).save(path, optimize=True)
 
 
 # ---- SPECTRUM page -----------------------------------------------------------------------------------------------
 SPEC = A.span_rect(1, 3)                    # x 333, y 35, 938 x 579
 RX, RY, RW, RH = 352, 56, 900, 40           # ruler with the Low / High band edges
-GX, GY, GW, GH = 352, 104, 900, 392         # bar area
+GX, GY, GW, GH = 352, 104, 900, 352         # bar area (leaves a footer row for the Live view switch)
 NB, LEVELS = 32, 32                         # bands, level steps (must match the plugin)
 BAR_W = 28                                  # each band picture is 28 px wide at x = GX + round(b * GW / NB)
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
@@ -256,6 +330,8 @@ def spectrum_page(path):
         anchor = "la" if f == 20 else ("ra" if f == 20000 else "ma")
         c.text(lab, axis(f), GY + GH + 8, 22, MUTED, "Regular", anchor)
     # the legend is drawn per mode (legend_target.png / legend_source.png), shown over this area
+    # what the Live view switch (in the slot at the right of the footer) does
+    c.text("- meters, spectrum, cat", 1072, 516, 16, MUTED)
     c.save(path)
 
 
@@ -276,27 +352,27 @@ def ruler_strip(path, low_side, frames_n=48):
     A.film_strip(frames, path)
 
 
-LEG_X, LEG_Y, LEG_W, LEG_H = GX, GY + GH + 46, GW, 32   # legend area under the analyzer
+LEG_X, LEG_Y, LEG_W, LEG_H = GX, 548, 630, 32  # legend under the analyzer (Live view switch to its right)
 
 
 def legend_target(path):
     """Legend for a Target: what the bars and the red zone mean."""
     c = A.Canvas(LEG_W, LEG_H)
-    c.gradient(LIT_B, LIT_A, rect=(0, 8, 26, 18))
-    c.text("In band (after ducking)", 36, 4, 22, INK)
-    c.rect((300, 8, 26, 18), DIM)
-    c.text("Outside the band", 336, 4, 22, INK)
-    c.rect((560, 8, 26, 18), A.with_alpha(CUT, 150))
-    c.line([(560, 9), (586, 9)], CUT, 3.0)
-    c.text("Cut by the key", 596, 4, 22, INK)
+    c.gradient(LIT_B, LIT_A, rect=(0, 8, 24, 16))
+    c.text("In band (after ducking)", 32, 5, 20, INK)
+    c.rect((262, 8, 24, 16), DIM)
+    c.text("Outside the band", 294, 5, 20, INK)
+    c.rect((468, 8, 24, 16), A.with_alpha(CUT, 150))
+    c.line([(468, 9), (492, 9)], CUT, 3.0)
+    c.text("Cut by the key", 500, 5, 20, INK)
     c.save(path)
 
 
 def legend_source(path):
     """Legend for a Source: only the key line."""
     c = A.Canvas(LEG_W, LEG_H)
-    c.line([(0, 17), (26, 17)], KEYC, 4.0, glow=3.0)
-    c.text("Key: this track's sound, sent to the Targets", 36, 4, 22, INK)
+    c.line([(0, 17), (24, 17)], KEYC, 4.0, glow=3.0)
+    c.text("Key: this track's sound, sent to the Targets", 32, 5, 20, INK)
     c.save(path)
 
 
@@ -362,6 +438,9 @@ def main():
     meter_strip(os.path.join(OUT, "cut_strip.png"), CW, CH, CUT_A, CUT_B)
     status_strip(os.path.join(OUT, "status_strip.png"))
     cat_strips(os.path.join(OUT, "cat_punch.png"), os.path.join(OUT, "cat_groove.png"))
+    env_attack_strip(os.path.join(OUT, "env_attack.png"))
+    env_release_strip(os.path.join(OUT, "env_release.png"))
+    env_threshold_strip(os.path.join(OUT, "env_threshold.png"))
     source_cover(os.path.join(OUT, "source_cover.png"))
     spectrum_page(os.path.join(OUT, "page_spectrum.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)

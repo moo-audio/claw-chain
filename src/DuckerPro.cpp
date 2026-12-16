@@ -166,7 +166,8 @@ public:
         // A choice "1".."8", so it steps on the knob, the data wheel and the menu. Same normalized values as the
         // int 1..8 it used to be, so projects keep their link.
         addParam(choiceParam("link",   "Link",   {"1", "2", "3", "4", "5", "6", "7", "8"}, 0));
-        addParam(choiceParam("meters", "Meters", {"Off", "On"}, 1));
+        // Shown as "Live view" on the SPECTRUM page: it switches the spectrum, the meters and the cat (id unchanged).
+        addParam(choiceParam("meters", "Live view", {"Off", "On"}, 1));
         addParam(floatParam("keylvl",  "Key Level", kMeterFloorDb, 0.0f, kMeterFloorDb, "dB", 1));
         addParam(floatParam("gr",      "Reduction",   0.0f, kMeterMaxCutDb, 0.0f, "dB", 1));
         addParam(choiceParam("status", "Status", {"No Source", "Linked", "Sending", "Link Busy"}, kStatusNoSource));
