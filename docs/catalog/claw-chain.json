@@ -15,6 +15,6 @@
     "pumping"
   ],
   "license": "MIT",
-  "summary": "Spectral sidechain ducking, Trackspacer-style: the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set. One plugin, two roles: Key on the source track, Target on every track that makes room. 12 bands, live spectrum, edge FX with LFO. Needs MPC OS 3.10.1+ with External Plugin Support.",
+  "summary": "Frequency-range sidechain, Trackspacer-style: any track can carve room in another only at the frequencies it actually plays, inside the range you set, e.g. kick vs bass or vocal vs pads. Key on the source track, Target on every track that makes room. 12 bands, live spectrum, edge FX with LFO. Needs MPC OS 3.10.1+ with External Plugin Support.",
   "screenshot": "https://raw.githubusercontent.com/moo-audio/claw-chain/0d0bebd51a50e59d367e9436a2809e11ab6aff16/docs/screenshots/catalog-card.png"
 }
