@@ -13,8 +13,8 @@ One touch page: three Q-Link columns of controls (Setup, Band, Dynamics) and a d
   key_strip.png     25 frames: the key level meter, -60 .. 0 dB                        (follows Key Level)
   cut_strip.png     25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
   status_strip.png   4 frames: No Source / Linked / Sending / Link Busy                (follows Status)
-  duck_dive.png      32 frames: the duck dives with the cut (Target)                 (follows Duck)
-  duck_quack.png     32 frames: the duck quacks with the key (Source)                (follows Duck)
+  cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)    (follows Duck)
+  cat_groove.png     32 frames: the cat nods, the speaker pumps with the key (Source) (follows Duck)
   source_panel.png   static: what the band view shows in Source mode
 Second page, SPECTRUM: the Band controls and a live 16-band analyzer.
   page_spectrum.png  background: grid, frequency labels, legend
@@ -49,7 +49,7 @@ def find_sdk():
 sys.path.insert(0, os.path.join(find_sdk(), "tools"))
 import skin_art as A                      # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import duck                               # noqa: E402  the mascot, drawn in code
+import cat                                # noqa: E402  the mascot (drawings in art-src/cat)
 
 OUT = os.path.join(HERE, "assets")
 
@@ -67,10 +67,9 @@ DISP = A.span_rect(3, 3)                    # x 973, y 35, 298 x 579
 BX, BY, BW, BH = 988, 76, 268, 150          # band view
 KX, KY, KW, KH = 988, 300, 268, 36          # key meter
 CX, CY, CW, CH = 988, 380, 268, 36          # cut meter
-SX, SY, SW, SH = 988, 438, 268, 160         # status + duck panel
-ST_H = 36                                   # status line at the top of it
-DX, DY, DW, DH = SX, SY + ST_H, SW, SH - ST_H  # the duck (follows Duck)
-DUCK_WATER = 98                             # water line inside the duck picture
+SX, SY, SW, SH = 988, 430, 268, 178         # the cat's stage
+DX, DY, DW, DH = SX + 1, SY + 1, SW - 2, SH - 2  # the cat picture inside its outline (follows Duck)
+TX, TY, TW, TH = 1132, 2, 136, 30           # status, in the column's heading row
 F_LO, F_HI = 20.0, 20000.0
 BAND_FRAMES, METER_FRAMES = 64, 25
 
@@ -93,7 +92,7 @@ def page(path, col_titles):
 
     x, y, w, h = DISP
     c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
-    c.heading("Ducked band", x + 12, 9, PINK, 17, rule_to=x + w - 4)
+    c.heading("Ducked band", x + 12, 9, PINK, 17, rule_to=TX - 6)
 
     # band view: lit everywhere (the masks darken what is outside Low..High)
     c.panel((BX - 2, BY - 2, BW + 4, BH + 4), radius=6, fill="ff000000", outline="30ffffff")
@@ -121,7 +120,7 @@ def page(path, col_titles):
     c.text("12", CX + CW * 0.5, CY - 30, 22, MUTED, "Regular", "ma")
     c.text("24 dB", CX + CW, CY - 30, 22, MUTED, "Regular", "ra")
     c.panel((CX - 2, CY - 2, CW + 4, CH + 4), radius=6, fill="ff000000", outline="30ffffff")
-    # the duck panel: status line on top, the duck's pond below
+    # the cat's stage
     c.panel((SX, SY, SW, SH), radius=12, fill="ff0f0c12", outline="40ffffff", width=1.5)
     c.save(path)
 
@@ -160,31 +159,33 @@ def meter_strip(path, w, h, col_a, col_b):
 
 
 def status_strip(path):
-    """The status line at the top of the duck panel: a coloured dot and the state."""
+    """The status, in the heading row of the display column: a coloured dot and the state."""
     states = [("NO SOURCE", "ff6a6070"), ("LINKED", KEY_A), ("SENDING", PINK), ("LINK BUSY", CUT_B)]
     frames = []
     for title, col in states:
-        c = A.Canvas(SW, ST_H)
-        c.dot(22, ST_H / 2 + 2, 8, col, glow=5.0)
-        c.text(title, 40, 6, 24, INK, "SemiBold")
+        c = A.Canvas(TW, TH)
+        tw = A.font(17, "SemiBold").getlength(title)
+        c.dot(TW - 2 - tw - 14, TH / 2 + 1, 6, col, glow=4.0)      # the dot right before the word
+        c.text(title, TW - 2, 7, 17, INK, "SemiBold", "ra")
         frames.append(c)
     A.film_strip(frames, path)
 
 
-def duck_strips(dive_path, quack_path, frames=32):
-    """The mascot (duck.py): dives with the cut on a Target, quacks with the key on a Source."""
+def cat_strips(punch_path, groove_path, frames=32):
+    """The mascot (cat.py): punches the speaker with the cut on a Target, grooves with the key on a Source."""
     from PIL import Image, ImageDraw
-    mask = Image.new("L", (DW * 4, DH * 4), 0)   # the panel's rounded bottom corners (inset by its 1.5 px outline)
-    ImageDraw.Draw(mask).rounded_rectangle([6, -60, DW * 4 - 7, DH * 4 - 7], radius=11 * 4, fill=255)
+    mask = Image.new("L", (DW * 4, DH * 4), 0)   # the stage's rounded corners
+    ImageDraw.Draw(mask).rounded_rectangle([2, 2, DW * 4 - 3, DH * 4 - 3], radius=11 * 4, fill=255)
     mask = mask.resize((DW, DH), Image.LANCZOS)
 
     def clip(img):
-        a = Image.composite(img.getchannel("A"), Image.new("L", img.size, 0), mask)
-        img.putalpha(a)
+        img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
         return img
 
-    A.film_strip([clip(duck.frame_dive(i / (frames - 1), DW, DH, DUCK_WATER)) for i in range(frames)], dive_path)
-    A.film_strip([clip(duck.frame_quack(i / (frames - 1), DW, DH, DUCK_WATER)) for i in range(frames)], quack_path)
+    from PIL import ImageChops
+    stage = cat.Stage(DW, DH)
+    A.film_strip([clip(stage.punch(i, frames)) for i in range(frames)], punch_path)
+    A.film_strip([clip(stage.groove(i, frames)) for i in range(frames)], groove_path)
 
 
 def source_panel(path):
@@ -340,7 +341,7 @@ def key_strip_bands(path):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for old in ("page_duck.png", "page_dyn.png"):
+    for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png"):
         p = os.path.join(OUT, old)
         if os.path.exists(p):
             os.remove(p)
@@ -350,7 +351,7 @@ def main():
     meter_strip(os.path.join(OUT, "key_strip.png"), KW, KH, KEY_A, KEY_B)
     meter_strip(os.path.join(OUT, "cut_strip.png"), CW, CH, CUT_A, CUT_B)
     status_strip(os.path.join(OUT, "status_strip.png"))
-    duck_strips(os.path.join(OUT, "duck_dive.png"), os.path.join(OUT, "duck_quack.png"))
+    cat_strips(os.path.join(OUT, "cat_punch.png"), os.path.join(OUT, "cat_groove.png"))
     source_panel(os.path.join(OUT, "source_panel.png"))
     spectrum_page(os.path.join(OUT, "page_spectrum.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)

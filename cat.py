@@ -1,0 +1,191 @@
+"""cat.py - Ducker Pro's mascot: a punk cat that punches a speaker as hard as the plugin ducks.
+
+The drawings are in art-src/cat (white background). This file cuts them out and builds the film strips that the
+main page shows; art.py calls it. Frames follow the read-only parameter Duck (0..31), which the plugin sets from
+the gain reduction relative to Max Cut, so the cat moves with the signal and with Attack / Release.
+
+Target (punch):  0-2 idle, 3-9 starting attack, 10-15 starting attack (max), 16-23 attack, 24-31 attack (max).
+                 Inside each pose the cat leans by degrees; when the paw lands the speaker jolts, its cone dents and
+                 sound waves fly off it, stronger the deeper the cut.
+Source (groove): the cat sits idle and nods with the key; the speaker pumps with the key level.
+"""
+
+import math
+import os
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, "art-src", "cat")
+POSES = ["cat_idle", "cat_starting_attack", "cat_starting_attack_max", "cat_attack", "cat_attack_max"]
+WAVE = (255, 92, 147)
+
+
+def cut_out(img, light=226):
+    """White background -> transparent. Only white that touches the border goes, so the cream belly stays; the
+    edge is pulled in a little so no white fringe shows on the dark panel."""
+    img = img.convert("RGB")
+    w, h = img.size
+    r, g, b = img.split()
+    lo = ImageChops.darker(ImageChops.darker(r, g), b)                    # min channel: high only for near-white
+    cand = lo.point(lambda v: 255 if v >= light else 0)
+    framed = Image.new("L", (w + 2, h + 2), 255)
+    framed.paste(cand, (1, 1))
+    ImageDraw.floodfill(framed, (0, 0), 128)
+    bg = framed.crop((1, 1, w + 1, h + 1)).point(lambda v: 255 if v == 128 else 0)
+    alpha = ImageChops.invert(bg).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    out = img.convert("RGBA")
+    out.putalpha(alpha)
+    return out
+
+
+def load():
+    cats = [cut_out(Image.open(os.path.join(SRC, p + ".png"))) for p in POSES]
+    box = None                                   # one crop for all poses, so the cat does not jump between them
+    for c in cats:
+        b = c.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    cats = [c.crop(box) for c in cats]
+    spk = cut_out(Image.open(os.path.join(SRC, "speaker.png")))
+    spk = spk.crop(spk.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox())
+    return cats, spk
+
+
+class Stage:
+    """Everything scaled for one picture size: cat on the left sitting on the floor, the speaker on the right where
+    the punching paw lands."""
+
+    def __init__(self, w, h, ss=2):
+        self.w, self.h, self.ss = w, h, ss
+        cats, spk = load()
+        W, H = w * ss, h * ss
+        self.floor = H - 7 * ss
+        k = (H - 18 * ss) / cats[0].height                      # cat as tall as the picture allows, headroom for the lean
+        self.cats = [c.resize((round(c.width * k), round(c.height * k)), Image.LANCZOS) for c in cats]
+        ks = 0.70 * (H - 10 * ss) / spk.height                  # speaker a bit lower than the cat
+        self.spk = spk.resize((round(spk.width * ks), round(spk.height * ks)), Image.LANCZOS)
+        self.cat_x = int(2 * ss)
+        # where the punch lands: the paw tip of the attack pose (rightmost solid pixel in the paw's rows)
+        a = self.cats[3].getchannel("A").load()
+        cw, ch = self.cats[3].size
+        tip = 0
+        for y in range(int(ch * 0.40), int(ch * 0.62)):
+            for x in range(cw - 1, 0, -1):
+                if a[x, y] > 200 and a[x - 3, y] > 200 and a[x - 6, y] > 200:   # skip thin impact lines
+                    tip = max(tip, x)
+                    break
+        self.tip_y = None
+        for y in range(int(ch * 0.40), int(ch * 0.62)):
+            if a[min(tip, cw - 1), y] > 200 or a[max(0, tip - 2), y] > 200:
+                self.tip_y = y
+                break
+        self.tip_x = self.cat_x + tip
+        self.tip_y = (self.tip_y or int(ch * 0.5)) + (self.floor - ch)
+        # the speaker's front face starts a little left of the paw tip, so the paw sinks into it
+        self.spk_x = min(W - self.spk.width - 2 * ss, self.tip_x - int(0.16 * self.spk.width))
+        self.spk_y = self.floor - self.spk.height
+        # the woofer: lower part of the front face (front face ~ left 72% of the picture)
+        self.woofer = (self.spk_x + 0.36 * self.spk.width, self.spk_y + 0.63 * self.spk.height, 0.17 * self.spk.width)
+
+    # ---- pieces ------------------------------------------------------------------------------------------------
+    def _cat(self, img, pose, lean, squash=0.0, nod=0.0):
+        """Pose, leaned by `lean` degrees (+ = forward) around the hips, squashed by `squash` (0..)."""
+        c = self.cats[pose]
+        if squash:
+            c = c.resize((round(c.width * (1 + 0.5 * squash)), round(c.height * (1 - squash))), Image.LANCZOS)
+        piv = (int(c.width * 0.35), c.height - 1)               # hips on the floor
+        big = Image.new("RGBA", (c.width * 2, c.height * 2), (0, 0, 0, 0))
+        big.paste(c, (c.width - piv[0], c.height - piv[1]))
+        big = big.rotate(-(lean + nod), resample=Image.BICUBIC, center=(c.width, c.height))
+        img.alpha_composite(big, (self.cat_x + piv[0] - c.width, self.floor - c.height))
+
+    def _speaker(self, img, dx=0.0, dy=0.0, squash=0.0, tilt=0.0, pump=0.0, dent=0.0):
+        s = self.spk
+        if squash:
+            s = s.resize((round(s.width * (1 - 0.6 * squash)), round(s.height * (1 + 0.25 * squash))), Image.LANCZOS)
+        if tilt:
+            s = s.rotate(-tilt, resample=Image.BICUBIC, expand=True)
+        x = int(self.spk_x + dx + (self.spk.width - s.width) * 0.5)
+        y = int(self.floor - s.height + dy)
+        img.alpha_composite(s, (x, y))
+        wx, wy, wr = self.woofer
+        wx += dx + (self.spk.width - s.width) * 0.5; wy += dy
+        d = ImageDraw.Draw(img)
+        if pump > 0:      # the cone pushing out: a bright ring growing off the woofer
+            r = wr * (1.0 + 0.25 * pump)
+            d.ellipse([wx - r, wy - r, wx + r, wy + r], outline=WAVE + (int(200 * pump),), width=max(1, int(1.5 * self.ss)))
+        if dent > 0:      # the cone pushed in: a dark shading inside the woofer
+            r = wr * 0.8
+            lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(lay).ellipse([wx - r, wy - r, wx + r, wy + r], fill=(0, 0, 0, int(140 * dent)))
+            img.alpha_composite(lay.filter(ImageFilter.GaussianBlur(r * 0.35)))
+
+    def _waves(self, img, t, cx, cy, side=1, start=0.0):
+        """Sound arcs flying to the right of the speaker, t = 0..1 strength."""
+        if t <= 0:
+            return
+        lay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        for k in range(3):
+            if t * 3.2 < k + start:
+                continue
+            r = (10 + k * 9 + 10 * t) * self.ss
+            a = int(255 * min(1.0, t * 1.5) * (1 - k / 3.6))
+            d.arc([cx - r, cy - r, cx + r, cy + r], -40, 40, fill=WAVE + (a,), width=max(1, int((2.2 - 0.4 * k) * self.ss)))
+        img.alpha_composite(lay)
+
+    def _stars(self, img, t, x, y):
+        """Impact burst where the paw meets the speaker."""
+        if t <= 0:
+            return
+        d = ImageDraw.Draw(img)
+        n = 7
+        for i in range(n):
+            a = -math.pi * 0.9 + i * (math.pi * 1.8 / (n - 1)) + 0.25
+            r0, r1 = (5 + 2 * t) * self.ss, (9 + 10 * t) * self.ss
+            d.line([x + r0 * math.cos(a) * 0.6, y + r0 * math.sin(a), x + r1 * math.cos(a) * 0.6, y + r1 * math.sin(a)],
+                   fill=(255, 236, 150, int(255 * min(1.0, 1.5 * t))), width=max(1, int(1.6 * self.ss)))
+
+    def _done(self, img):
+        return img.resize((self.w, self.h), Image.LANCZOS)
+
+    # ---- frames ------------------------------------------------------------------------------------------------
+    def punch(self, i, n=32):
+        """Target, frame i of n (0 = no cut, n-1 = cut at Max Cut)."""
+        img = Image.new("RGBA", (self.w * self.ss, self.h * self.ss), (0, 0, 0, 0))
+        t = i / (n - 1)
+        # pose ranges (in 0..1 of the cut) and the progress inside the pose
+        ranges = [(0.0, 0.07), (0.07, 0.30), (0.30, 0.50), (0.50, 0.75), (0.75, 1.0001)]
+        pose = next(k for k, (a, b) in enumerate(ranges) if a <= t < b)
+        a, b = ranges[pose]
+        u = (t - a) / (b - a) if b > a else 0.0
+        hit = 0.0
+        if pose == 0:
+            lean = 0.0
+        elif pose in (1, 2):                                   # winding up: lean back more and more
+            lean = -2.0 - 3.0 * u - (3.0 if pose == 2 else 0.0)
+        else:                                                  # punching: lean into it
+            hit = (0.45 + 0.55 * u) if pose == 3 else 1.0
+            lean = 2.0 + 3.0 * u + (2.0 if pose == 4 else 0.0)
+        ss = self.ss
+        if hit:
+            push = (3 + 5 * hit) * ss
+            self._speaker(img, dx=push, tilt=2.5 * hit + (1.5 * u if pose == 4 else 0.0), squash=0.06 * hit, dent=hit)
+            wx, wy, _ = self.woofer
+            self._waves(img, hit, self.spk_x + self.spk.width + push - 2 * ss, wy)
+        else:
+            self._speaker(img)
+        self._cat(img, pose, lean, squash=0.04 * hit)
+        if hit:
+            self._stars(img, hit, self.tip_x + (2 + 2 * hit) * ss, self.tip_y)
+        return self._done(img)
+
+    def groove(self, i, n=32):
+        """Source, frame i of n (0 = silent key, n-1 = loud key): the cat nods, the speaker pumps."""
+        img = Image.new("RGBA", (self.w * self.ss, self.h * self.ss), (0, 0, 0, 0))
+        t = i / (n - 1)
+        self._speaker(img, pump=t, squash=-0.05 * t)
+        wx, wy, _ = self.woofer
+        self._waves(img, t, self.spk_x + self.spk.width, wy)
+        self._cat(img, 0, 0.0, squash=0.03 * t, nod=3.0 * t)
+        return self._done(img)

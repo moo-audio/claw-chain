@@ -93,7 +93,7 @@ enum ParamIndex
                                                            //   (top of the red "cut" zone); 0 outside the band
     kSpecOut0 = kSpecIn0  + moo::SpectrumAnalyzer::kBands, // "Out n": Target: inside the band the level AFTER ducking
                                                            //   + 32 (lit bar); outside it the level as it is (grey bar)
-    kDuck     = kSpecOut0 + moo::SpectrumAnalyzer::kBands, // the duck on the main page: 0..31 (read-only)
+    kDuck     = kSpecOut0 + moo::SpectrumAnalyzer::kBands, // the mascot on the main page: 0..31 (read-only)
     kNumParams
 };
 
@@ -108,7 +108,7 @@ constexpr int   kSpecBands  = moo::SpectrumAnalyzer::kBands;
 constexpr int   kSpecLevels = 32;         // level steps per band column (0 = nothing drawn)
 constexpr float kSpecTopDb  = 0.0f;       // level of the top step (after the +3 dB/oct tilt)
 constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
-constexpr int    kDuckFrames = 32;          // frames of the duck pictures (dive / quack)
+constexpr int    kDuckFrames = 32;          // frames of the mascot pictures (punch / groove)
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 
 // ---------------------------------------------------------------------------
@@ -178,8 +178,8 @@ public:
                 std::snprintf(name, sizeof(name), "%s %d", groups[g][1], b + 1);
                 addParam(intParam(id, name, 0, g == 2 ? 2 * kSpecLevels - 1 : kSpecLevels - 1, 0));
             }
-        // The duck on the main page (appended). Target: how deep it dives = the cut relative to Max Cut, so it is
-        // fully under at Max Cut. Source: how wide it quacks = the key level. 32 steps = the 32 frames of its picture.
+        // The mascot on the main page (appended). Target: how hard the cat punches = the cut relative to Max Cut, so it is
+        // the hardest punch at Max Cut. Source: how hard it grooves = the key level. 32 steps = the 32 frames of its picture.
         addParam(intParam("duck", "Duck", 0, kDuckFrames - 1, 0));
         if (numParams() != kNumParams) mpc::log("DuckerPro: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
