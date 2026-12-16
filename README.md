@@ -102,7 +102,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 | 12–14 | Key Level, Reduction, Status | — | Индикаторы (только чтение) |
 | 15–110 | Key 1…32, In 1…32, Out 1…32 | — | Живой спектр (только чтение; плагин пишет их сам) |
 
-Пресеты (меняют только параметры 0–8, Mode/Link не трогают): Make Room, Kick vs Bass, Vocal Space, Snare Pocket,
+Пресеты (меняют только параметры 0–8, Mode/Link не трогают): Kick vs Bass (по умолчанию), Make Room, Vocal Space, Snare Pocket,
 Hat Hole, Full Pump, Gentle Glue.
 
 **MPC Sample (Knob FX):** ручки — Amount, Low, High; SHIFT + ручки — Max Cut, Release, Mode.
@@ -111,7 +111,7 @@ Hat Hole, Full Pump, Gentle Glue.
 
 1. Трек с киком → Insert FX → External Plugins → **Ducker Pro** → Mode: **Source**, Link 1.
 2. Трек с басом → тот же плагин → Mode: **Target**, Link 1. Статус должен стать **LINKED**.
-3. Пресет **Kick vs Bass** (Low 30 Гц, High 220 Гц) — бас уступает место кику.
+3. Пресет по умолчанию **Kick vs Bass** (Low 20 Гц, High 630 Гц: от самого низа до середины) — бас уступает место кику.
 4. **Listen: Band** — слышно, какую часть баса вы подавляете; **Listen: Key** — что слышит детектор.
 5. Подстройте Threshold так, чтобы CUT доходил до нужной глубины на ударах кика.
 

@@ -166,13 +166,13 @@ public:
     {
         using namespace mpc;
         addParam(floatParam("output",  "Output",    -24.0f, 12.0f, 0.0f, "dB", 1));
-        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 60.0f, "%", 0));
+        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 80.0f, "%", 0));
         addParam(floatParam("maxcut",  "Max Cut",     0.0f, kMeterMaxCutDb, 12.0f, "dB", 1));
         addParam(floatParam("thresh",  "Threshold", -60.0f, 0.0f, -36.0f, "dB", 1));
-        addParam(logParam  ("low",     "Low",        20.0f, 20000.0f, 60.0f, "Hz", 0));
-        addParam(logParam  ("high",    "High",       20.0f, 20000.0f, 4000.0f, "Hz", 0));
-        addParam(logParam  ("attack",  "Attack",      0.5f, 100.0f, 5.0f, "ms", 1));
-        addParam(logParam  ("release", "Release",    10.0f, 1000.0f, 150.0f, "ms", 0));
+        addParam(logParam  ("low",     "Low",        20.0f, 20000.0f, 20.0f, "Hz", 0));
+        addParam(logParam  ("high",    "High",       20.0f, 20000.0f, 630.0f, "Hz", 0));
+        addParam(logParam  ("attack",  "Attack",      0.5f, 100.0f, 1.0f, "ms", 1));
+        addParam(logParam  ("release", "Release",    10.0f, 1000.0f, 110.0f, "ms", 0));
         addParam(choiceParam("listen", "Listen", {"Off", "Band", "Key"}, kListenOff));
         addParam(choiceParam("mode",   "Mode",   {"Target", "Source"}, kModeTarget));
         addParam(intParam  ("link",    "Link",        1, kNumLinks, 1));
@@ -206,9 +206,10 @@ public:
             for (const auto& o : overrides) v[(size_t)o.first] = o.second;
             addProgram(name, std::move(v));
         };
-        program("Make Room",    {});
-        program("Kick vs Bass", {{kAmount, 80}, {kMaxCut, 12}, {kThreshold, -36}, {kLow, 30}, {kHigh, 220},
-                                 {kAttack, 1.0f}, {kRelease, 110}});
+        // Program 0 is what the MPC selects when the plugin is inserted, so it equals the parameter defaults.
+        program("Kick vs Bass", {});   // from the very bottom (20 Hz) to the middle of the range (630 Hz)
+        program("Make Room",    {{kAmount, 60}, {kMaxCut, 12}, {kThreshold, -36}, {kLow, 60}, {kHigh, 4000},
+                                 {kAttack, 5}, {kRelease, 150}});
         program("Vocal Space",  {{kAmount, 50}, {kMaxCut, 6}, {kThreshold, -42}, {kLow, 250}, {kHigh, 5000},
                                  {kAttack, 10}, {kRelease, 220}});
         program("Snare Pocket", {{kAmount, 70}, {kMaxCut, 9}, {kThreshold, -36}, {kLow, 150}, {kHigh, 3500},
@@ -238,6 +239,9 @@ public:
 
     void reset() override
     {
+        // The SDK calls reset() on the audio thread after a program change or a state load. Its setProgram() sets
+        // the values but does not tell the host, so the knobs on screen would stay where they were: tell it here.
+        notifyKnobsPending_ = true;
         for (Splitter& s : split_) s.reset();
         keyHP_.reset(); keyLP_.reset();
         env_ = 0.0f;
@@ -260,6 +264,13 @@ public:
         const float* inR = ctx.numInputs > 1 ? ctx.inputs[1] : ctx.inputs[0];
         float* outL = ctx.outputs[0];
         float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
+
+        if (notifyKnobsPending_)
+        {
+            notifyKnobsPending_ = false;
+            for (int i = 0; i <= kMeters; ++i) notifyHostParameterChanged(i);   // the user-facing parameters
+            requestDisplayUpdate();
+        }
 
         const int mode = getInt(kMode);
         const int link = mpc::clamp(getInt(kLink), 1, kNumLinks) - 1;
@@ -585,6 +596,7 @@ private:
     uint32_t ringPos_ = 0;
     std::vector<float> snapKey_, snapIn_, snapOut_;   // the three signals, copied at the same moment
     int specStage_ = 0;
+    bool notifyKnobsPending_ = false;
     float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};
 
     int meterInterval_ = 2940, meterCount_ = 0;
