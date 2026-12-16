@@ -226,6 +226,24 @@ int main(int argc, char** argv)
     idle.close();
     tgt.close();
 
+    // 7. Low and High stop at each other (High >= 1.26 x Low): the knob that was turned is held back
+    {
+        Inst k; k.open(entry);
+        auto hz = [&](int idx) { return 20.0 * std::pow(1000.0, (double)k.e->getParameter(k.e, idx)); };
+        auto step = [&]() { for (int i = 0; i < kBlock; ++i) k.l[i] = k.r[i] = 0.0f; k.run(); };
+        k.e->setParameter(k.e, kLow, logNorm(1000.0f, 20.0f, 20000.0f)); step();
+        k.e->setParameter(k.e, kHigh, logNorm(2000.0f, 20.0f, 20000.0f)); step();
+        k.e->setParameter(k.e, kHigh, logNorm(300.0f, 20.0f, 20000.0f)); step();     // High turned below Low
+        const double lo1 = hz(kLow), hi1 = hz(kHigh);
+        k.e->setParameter(k.e, kLow, logNorm(8000.0f, 20.0f, 20000.0f)); step();     // Low turned above High
+        const double lo2 = hz(kLow), hi2 = hz(kHigh);
+        const bool ok = std::fabs(lo1 - 1000) < 5 && std::fabs(hi1 - 1260) < 8 && std::fabs(hi2 - 1260) < 8 && std::fabs(lo2 - 1000) < 5;
+        std::printf("%s  %-58s High->%.0f (Low %.0f), Low->%.0f (High %.0f)\n", ok ? "PASS" : "FAIL",
+                    "Low and High stop at each other", hi1, lo1, lo2, hi2);
+        if (!ok) ++fails;
+        k.close();
+    }
+
     // 6. no Source at all: a kick on the Target itself must not show any cut zone. The red zone is drawn against
     //    the level before ducking; it must be measured on the same filter path as the output, or the filters'
     //    delay on transients looks like a cut.

@@ -108,6 +108,7 @@ constexpr int   kSpecBands  = moo::SpectrumAnalyzer::kBands;
 constexpr int   kSpecLevels = 32;         // level steps per band column (0 = nothing drawn)
 constexpr float kSpecTopDb  = 0.0f;       // level of the top step (after the +3 dB/oct tilt)
 constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
+constexpr float  kMinBandRatio = 1.26f;   // High is at least this times Low (1/3 octave)
 constexpr int    kDuckFrames = 32;          // frames of the mascot pictures (punch / groove)
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 
@@ -267,6 +268,7 @@ public:
             for (int i = 0; i <= kMeters; ++i) notifyHostParameterChanged(i);   // the user-facing parameters
             requestDisplayUpdate();
         }
+        holdBandOrder();
 
         const int mode = getInt(kMode);
         const int link = mpc::clamp(getInt(kLink), 0, kNumLinks - 1);
@@ -469,14 +471,44 @@ private:
         spectrumStep(linked ? &L : nullptr, false);
     }
 
+    // Low and High stop at each other, at least kMinBandRatio (1/3 octave) apart: the knob that was turned is held
+    // back at the other one, and the host is told so the knob on screen shows where it stopped. When both changed
+    // at once (a preset, a loaded project) High gives way.
+    void holdBandOrder()
+    {
+        float lo = get(kLow), hi = get(kHigh);
+        if (lo == seenLow_ && hi == seenHigh_) return;
+        if (hi < lo * kMinBandRatio * 0.999f)
+        {
+            const bool lowTurned = lo != seenLow_ && hi == seenHigh_;
+            constexpr float kMinHz = 20.0f, kMaxHz = 20000.0f;
+            bool setLow = false, setHigh = false;
+            if (lowTurned)
+            {
+                lo = hi / kMinBandRatio; setLow = true;
+                if (lo < kMinHz) { lo = kMinHz; hi = lo * kMinBandRatio; setHigh = true; }
+            }
+            else
+            {
+                hi = lo * kMinBandRatio; setHigh = true;
+                if (hi > kMaxHz) { hi = kMaxHz; lo = hi / kMinBandRatio; setLow = true; }
+            }
+            if (setLow)  { set(kLow, lo);  notifyHostParameterChanged(kLow); }
+            if (setHigh) { set(kHigh, hi); notifyHostParameterChanged(kHigh); }
+            requestDisplayUpdate();
+            lo = get(kLow); hi = get(kHigh);   // as stored
+        }
+        seenLow_ = lo; seenHigh_ = hi;
+    }
+
     // Low/High (glided per block so sweeps do not click) -> how much of each band lies inside Low..High (0..1).
     void updateBand()
     {
         const float sr = (float)sampleRate_;
         float lo = mpc::clamp(get(kLow), 20.0f, 0.45f * sr);
         float hi = mpc::clamp(get(kHigh), 20.0f, 0.45f * sr);
-        if (hi < lo * 1.26f) hi = std::fmin(lo * 1.26f, 0.45f * sr);   // keep the band at least 1/3 octave wide
-        if (lo > hi / 1.26f) lo = hi / 1.26f;
+        if (hi < lo * kMinBandRatio) hi = std::fmin(lo * kMinBandRatio, 0.45f * sr);   // keep the band at least 1/3 octave wide
+        if (lo > hi / kMinBandRatio) lo = hi / kMinBandRatio;
 
         if (lowHz_ < 0.0f) { lowHz_ = lo; highHz_ = hi; }
         else
@@ -639,6 +671,7 @@ private:
     KeyBank::Buffers keyBands_[kBands] = {};
     float bandEnv_[kBands] = {}, bandGain_[kBands] = {}, weight_[kBands] = {};
     float lowHz_ = -1.0f, highHz_ = -1.0f, coefLow_ = -1.0f, coefHigh_ = -1.0f;
+    float seenLow_ = -1.0f, seenHigh_ = -1.0f;   // Low / High as last checked by holdBandOrder()
     float outGain_ = 1.0f;
 
     int lastMode_ = -1, lastLink_ = -1;
