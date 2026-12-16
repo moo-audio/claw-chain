@@ -92,32 +92,6 @@
           }
         },
         {
-          "image": "key_strip.png",
-          "x": 352,
-          "y": 532,
-          "w": 268,
-          "h": 44,
-          "param": "Key Level",
-          "frames": 25,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Source"
-          }
-        },
-        {
-          "image": "cat_groove.png",
-          "x": 562,
-          "y": 86,
-          "w": 480,
-          "h": 388,
-          "param": "Cat",
-          "frames": 16,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Source"
-          }
-        },
-        {
           "image": "env_attack.png",
           "x": 676,
           "y": 508,
@@ -191,7 +165,11 @@
         {
           "param": "Link",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "param": "High",
@@ -237,7 +215,11 @@
         "empty",
         {
           "param": "Output",
-          "widget": "fader"
+          "widget": "fader",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "param": "Max Cut",
@@ -247,6 +229,89 @@
             "choice": "Target"
           }
         },
+        "empty",
+        "empty"
+      ]
+    },
+    {
+      "name": "SOURCE",
+      "background": "page_source.png",
+      "art": [
+        {
+          "image": "key_strip.png",
+          "x": 352,
+          "y": 532,
+          "w": 268,
+          "h": 44,
+          "param": "Key Level",
+          "frames": 25,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
+          "image": "cat_groove.png",
+          "x": 562,
+          "y": 86,
+          "w": 480,
+          "h": 388,
+          "param": "Cat",
+          "frames": 16,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
+          "image": "source_note.png",
+          "x": 336,
+          "y": 38,
+          "w": 932,
+          "h": 572,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "status_strip.png",
+          "x": 1132,
+          "y": 2,
+          "w": 136,
+          "h": 30,
+          "param": "Status",
+          "frames": 4
+        }
+      ],
+      "controls": [
+        {
+          "param": "Mode",
+          "widget": "switch"
+        },
+        "empty",
+        "empty",
+        "empty",
+        {
+          "param": "Link",
+          "widget": "knob"
+        },
+        "empty",
+        "empty",
+        "empty",
+        {
+          "param": "Send",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty"
       ]

@@ -71,7 +71,7 @@ namespace {
 // ---------------------------------------------------------------------------
 enum ParamIndex
 {
-    kOutput = 0,   // dB, output level of this track (harmless parameter 0)
+    kOutput = 0,   // dB, output level of a Target track (a Source passes its track as is; harmless parameter 0)
     kAmount,       // %, how hard the key pushes the band down
     kMaxCut,       // dB, the deepest the band is ever cut
     kThreshold,    // dB, key level (in band) where ducking starts
@@ -94,6 +94,7 @@ enum ParamIndex
     kSpecOut0 = kSpecIn0  + moo::SpectrumAnalyzer::kBands, // "Out n": Target: inside the band the level AFTER ducking
                                                            //   + 32 (lit bar); outside it the level as it is (grey bar)
     kDuck     = kSpecOut0 + moo::SpectrumAnalyzer::kBands, // the mascot on the main page: 0..31 (read-only)
+    kSend,         // dB, Source only: the level this track goes into its Link at (not the track's own volume)
     kNumParams
 };
 
@@ -184,6 +185,9 @@ public:
         // The mascot on the main page (appended). Target: how hard the cat punches = the cut relative to Max Cut, so it is
         // the hardest punch at Max Cut. Source: how hard it grooves = the key level. 32 steps = the 32 frames of its picture.
         addParam(intParam("duck", "Cat",   /* id stays "duck" */ 0, kDuckFrames - 1, 0));
+        // Source only (appended): how loud this track goes into the Link, i.e. how hard it pushes the Targets. The
+        // track itself is never changed by a Source, so this is the only level a Source has.
+        addParam(floatParam("send", "Send", -24.0f, 12.0f, 0.0f, "", 1));
         if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
@@ -294,7 +298,7 @@ public:
         auto num = [&](const char* fmt, double v) { std::snprintf(buf, sizeof(buf), fmt, v); out = buf; return true; };
         switch (index)
         {
-            case kOutput: case kMaxCut: case kThreshold: case kKeyLevel:
+            case kOutput: case kMaxCut: case kThreshold: case kKeyLevel: case kSend:
                 if (index == kKeyLevel && plain <= kMeterFloorDb + 0.05f) { out = "-inf dB"; return true; }
                 return num(std::fabs(plain) < 0.05f ? "0.0 dB" : "%.1f dB", (double)plain);
             case kReduction: return num(plain < 0.05f ? "0.0 dB" : "-%.1f dB", (double)plain);
@@ -325,35 +329,26 @@ private:
                 own = L.owner.compare_exchange_strong(owner, this, std::memory_order_acq_rel);
         }
 
+        // A Source passes its track through untouched (Output is a Target's level). Send sets how loud the key goes
+        // into the Link, ramped over the block; the KEY meter and the spectrum show the key as sent.
+        const float sendTo = mpc::dsp::dbToGain(get(kSend));
+        const float sendStep = (sendTo - sendGain_) / (float)(n > 0 ? n : 1);
         float peak = 0.0f;
-        if (own)
+        uint32_t w = own ? L.writePos.load(std::memory_order_relaxed) : 0u;
+        for (int i = 0; i < n; ++i)
         {
-            uint32_t w = L.writePos.load(std::memory_order_relaxed);
-            for (int i = 0; i < n; ++i)
-            {
-                const float l = inL[i], r = inR[i];
-                const float m = 0.5f * (l + r);
-                L.ring[(w + (uint32_t)i) & kRingMask] = m;
-                ringIn_[(ringPos_ + (uint32_t)i) & kSpecMask] = m;
-                peak = std::fmax(peak, std::fabs(m));
-                outGain_ += outStep;
-                outL[i] = l * outGain_;
-                outR[i] = r * outGain_;
-            }
-            L.writePos.store(w + (uint32_t)n, std::memory_order_release);
+            const float l = inL[i], r = inR[i];
+            sendGain_ += sendStep;
+            const float m = 0.5f * (l + r) * sendGain_;
+            if (own) L.ring[(w + (uint32_t)i) & kRingMask] = m;
+            ringIn_[(ringPos_ + (uint32_t)i) & kSpecMask] = m;
+            peak = std::fmax(peak, std::fabs(m));
+            outGain_ += outStep;           // kept in step, so a switch back to Target does not jump
+            outL[i] = l;
+            outR[i] = r;
         }
-        else
-        {
-            for (int i = 0; i < n; ++i)
-            {
-                const float l = inL[i], r = inR[i];
-                peak = std::fmax(peak, std::fabs(0.5f * (l + r)));
-                ringIn_[(ringPos_ + (uint32_t)i) & kSpecMask] = 0.5f * (l + r);
-                outGain_ += outStep;
-                outL[i] = l * outGain_;
-                outR[i] = r * outGain_;
-            }
-        }
+        sendGain_ = sendTo;
+        if (own) L.writePos.store(w + (uint32_t)n, std::memory_order_release);
         ringPos_ += (uint32_t)n;
         updateMeters(n, peak, 0.0f, own ? kStatusSending : kStatusBusy);
         spectrumStep(nullptr, true);
@@ -714,6 +709,7 @@ private:
     std::vector<float> snapKey_, snapIn_, snapOut_;   // the three signals, copied at the same moment
     int specStage_ = 0;
     bool notifyKnobsPending_ = false;
+    float sendGain_ = 1.0f;                      // Source: the Send level, ramped
     bool duckArmed_ = true, duckMax_ = true;     // the cat: ready for a new hit; the last hit's picture was max
     float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};
 

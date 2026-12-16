@@ -37,7 +37,7 @@ static VstIntPtr host(AEffect*, VstInt32 op, VstInt32, VstIntPtr, void*, float)
 
 typedef AEffect* (*EntryProc)(audioMasterCallback);
 
-enum { kAmount = 1, kMaxCut = 2, kThreshold = 3, kLow = 4, kHigh = 5, kAttack = 6, kRelease = 7, kMode = 9, kLink = 10 };
+enum { kAmount = 1, kMaxCut = 2, kThreshold = 3, kLow = 4, kHigh = 5, kAttack = 6, kRelease = 7, kMode = 9, kLink = 10, kOutput = 0, kSend = 112 };
 static const double kSr = 44100.0, kPi = 3.14159265358979;
 static const int kBlock = 128;
 
@@ -260,6 +260,33 @@ int main(int argc, char** argv)
         std::printf("%s  %-58s %d hits, %d changes of picture\n", ok ? "PASS" : "FAIL", "cat: hits alternate attack / attack (max)", hits, turns);
         if (!ok) ++fails;
         s8.close(); t8.close();
+    }
+
+    // 9. Send: the level the Source puts into its Link. The Source's own track stays as it is (Output does not
+    //    apply to a Source); Send -24 dB cuts the Target much less than Send 0 dB.
+    {
+        Inst s9, t9; s9.open(entry); t9.open(entry);
+        s9.e->setParameter(s9.e, kMode, 1.0f);
+        s9.e->setParameter(s9.e, kOutput, 0.0f);                     // Output -24 dB: must not change a Source
+        s9.e->setParameter(s9.e, kLink, 4.0f / 7.0f); t9.e->setParameter(t9.e, kLink, 4.0f / 7.0f);   // link 5
+        // the Source passes its track unchanged
+        double maxErr = 0.0;
+        for (int blk = 0; blk < 40; ++blk)
+        {
+            float in[kBlock];
+            for (int i = 0; i < kBlock; ++i) in[i] = s9.l[i] = s9.r[i] = (float)(0.5 * std::sin(2 * kPi * 440.0 * (blk * kBlock + i) / kSr));
+            s9.run();
+            for (int i = 0; i < kBlock; ++i) maxErr = std::fmax(maxErr, std::fabs(s9.l[i] - in[i]));
+        }
+        const bool passOk = maxErr < 1e-6;
+        std::printf("%s  %-58s max diff %.2g\n", passOk ? "PASS" : "FAIL", "Source track unchanged (Output ignored on a Source)", maxErr);
+        if (!passOk) ++fails;
+        const Result full = runPair(s9, t9, 100.0, false);
+        s9.e->setParameter(s9.e, kSend, 0.0f);                       // Send -24 dB
+        const Result low = runPair(s9, t9, 100.0, false);
+        const double cutFull = db(full.rmsKeyOff) - db(full.rmsKeyOn), cutLow = db(low.rmsKeyOff) - db(low.rmsKeyOn);
+        check(cutFull > 6.0 && cutLow < cutFull - 4.0, "Send -24 dB pushes the Target less than Send 0 dB (cut, dB)", cutFull, cutLow);
+        s9.close(); t9.close();
     }
 
     // 7. Low and High stop at each other (High >= 1.26 x Low): the knob that was turned is held back

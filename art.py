@@ -261,24 +261,63 @@ def cat_strips(punch_path, groove_path, frames=32):
     A.film_strip([big.groove(i, 16) for i in range(16)], groove_path)
 
 
-def source_cover(path):
-    """Drawn over the right three columns while Mode is Source. Same page background, so it joins seamlessly."""
-    c = A.Canvas(A.PAGE_W, A.PAGE_H)
+def _source_panel(c, x, y, w, h):
+    c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
+    c.heading("Source", x + 12, 9, PINK, 17, rule_to=TX - 6)
+
+
+def _bg(c):
     c.gradient(BG_TOP, BG_BOT)
     c.glow(260, 80, 520, "ff3a1830", 0.8)
     c.glow(1100, 560, 480, "ff2a1426", 0.6)
+
+
+def source_cover(path):
+    """MAIN page, drawn over the right three columns while Mode is Source: a pointer to the SOURCE page (a Source's
+    knobs, its key meter and the cat live there, with Q-Links of their own)."""
+    c = A.Canvas(A.PAGE_W, A.PAGE_H)
+    _bg(c)
     x, y, w, h = A.span_rect(1, 3)
-    c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
-    c.heading("Source", x + 12, 9, PINK, 17, rule_to=TX - 6)
+    _source_panel(c, x, y, w, h)
+    cx = x + w / 2
+    c.text("This track is the key.", cx, 236, 34, INK, "SemiBold", "ma")
+    c.text("Its Link, Send level and key meter are on the SOURCE page.", cx, 292, 22, MUTED, "Regular", "ma")
+    c.text("Targets on the same Link make room for it.", cx, 330, 22, MUTED, "Regular", "ma")
+    c.image().crop((QX, QY, QX + QW, QY + QH)).save(path, optimize=True)
+
+
+def source_page(path):
+    """SOURCE page: Setup column (Mode, Link, Send: the page's only Q-Links) and the Source panel: the cat big in the
+    middle, a footer with the KEY meter (the key as sent) and a note."""
+    c = A.Canvas(A.PAGE_W, A.PAGE_H)
+    _bg(c)
+    x, y, w, h = A.column_rect(0)
+    c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
+    c.heading("Setup", x + 12, 9, PINK, 17, rule_to=x + w - 4)
+    x, y, w, h = A.span_rect(1, 3)
+    _source_panel(c, x, y, w, h)
     c.glow(GX2 + GW2 / 2, GY2 + GH2 - 20, 260, "ff3a1830", 0.7)          # a soft spot under the cat
     c.line([(x + 16, 486), (x + w - 16, 486)], "26ffffff", 1.0)            # footer rule
     c.text("KEY", SKX, SKY - 30, 22, INK, "SemiBold")
     c.text("-30", SKX + KW * 0.5, SKY - 30, 22, MUTED, "Regular", "ma")
     c.text("0 dB", SKX + KW, SKY - 30, 22, MUTED, "Regular", "ra")
     c.panel((SKX - 2, SKY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
-    c.text("This track is the key.", 700, 512, 22, INK)
-    c.text("Targets on the same Link make room for it.", 700, 546, 20, MUTED)
-    c.image().crop((QX, QY, QX + QW, QY + QH)).save(path, optimize=True)
+    c.text("This track is the key; it plays unchanged.", 700, 500, 22, INK)
+    c.text("Targets on the same Link make room for it.", 700, 534, 20, MUTED)
+    c.text("Send: how hard it pushes them.", 700, 564, 20, MUTED)
+    c.save(path)
+
+
+NX, NY, NW, NH = 336, 38, 932, 572          # SOURCE page, Target mode: the note over the Source panel's inside
+
+
+def source_note(path):
+    """SOURCE page while Mode is Target: covers the cat and the meter with a short note."""
+    c = A.Canvas(NW, NH)
+    c.panel((0, 0, NW, NH), radius=14, fill="ff09080c")
+    c.text("This track is a Target.", NW / 2, 214, 34, INK, "SemiBold", "ma")
+    c.text("Set Mode to Source to make it the key for its Link.", NW / 2, 270, 22, MUTED, "Regular", "ma")
+    c.save(path)
 
 
 # ---- SPECTRUM page -----------------------------------------------------------------------------------------------
@@ -443,6 +482,8 @@ def main():
     env_release_strip(os.path.join(OUT, "env_release.png"))
     env_threshold_strip(os.path.join(OUT, "env_threshold.png"))
     source_cover(os.path.join(OUT, "source_cover.png"))
+    source_page(os.path.join(OUT, "page_source.png"))
+    source_note(os.path.join(OUT, "source_note.png"))
     spectrum_page(os.path.join(OUT, "page_spectrum.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
     ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
