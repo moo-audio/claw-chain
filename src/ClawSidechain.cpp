@@ -299,7 +299,7 @@ public:
         addParam(choiceParam("fxshowedge",  "Show Edge",  {"Off", "On"}, 1));
         addParam(choiceParam("fxshowwidth", "Show Width", {"Off", "On"}, 1));
         addParam(floatParam("fxtail",   "Tail",   0.0f, 2000.0f, 0.0f, "", 0));
-        addParam(choiceParam("lfotarget", "LFO",   {"Off", "Drive", "Width", "Mix"}, kLfoOff));
+        addParam(choiceParam("lfotarget", "LFO Target", {"Off", "Drive", "Width", "Mix"}, kLfoOff));
         addParam(choiceParam("lfoshape",  "Shape", {"Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H"}, kShapeSine));
         {
             std::vector<std::string> rates;

@@ -327,8 +327,8 @@ def _band_panel(c):
     _row_panel(c, A.row_rect(3, 0, 3, pad=ROW_PAD), "Band")
 
 
-def _live_panel(c):
-    x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
+def _live_panel(c, row=3):
+    x, y, w, h = A.row_rect(row, 3, 3, pad=ROW_PAD)
     c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
     c.text("Live view: meters, spectrum, cat", x + 12, y - 25, 17, MUTED)
 
@@ -475,7 +475,7 @@ def key_strip_bands(path):
 
 
 # ---- FX page ---------------------------------------------------------------------------------------------------
-FX_DISPLAY = (13, 35, 1254, 120)          # the FX page display: row 1 (its knobs are rows 2-4: LFO, Effect, Amount)
+FX_DISPLAY = (13, 35, 1254, 120)          # the FX page display: row 1 (its knobs are rows 2-4: Effect, Amount, LFO)
 FXD = (33, 42, 580, 80)                     # the effect's name and description, left of the sketch
 FGX, FGY, FGW, FGH = 180, 128, 400, 14      # the small strength bar (follows FX Glow), its label left of it
 FX_FRAMES = 32
@@ -608,10 +608,10 @@ def fx_page(path):
     _sketch_base(c)
     c.text("EFFECT LEVEL", 33, FGY - 2, 14, MUTED, "SemiBold")
     c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=5, fill="ff000000", outline="30ffffff")
-    _row_panel(c, A.row_rect(1, 0, 3, pad=ROW_PAD), "LFO")
-    _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Effect")
-    _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Amount")
-    _live_panel(c)
+    _row_panel(c, A.row_rect(1, 0, 3, pad=ROW_PAD), "Effect")
+    _row_panel(c, A.row_rect(2, 0, 2, pad=ROW_PAD), "Amount")
+    _live_panel(c, row=2)
+    _row_panel(c, A.row_rect(3, 0, 3, pad=ROW_PAD), "LFO")
     c.save(path)
 
 
@@ -679,11 +679,11 @@ def fx_cover(path):
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _display(c, FX_DISPLAY, "Edge FX")
-    _live_panel(c)
+    _live_panel(c, row=2)
     x = A.SLOT_X[0]
-    c.text("KEY", x + 10, 90, 22, PINK, "SemiBold")
-    c.text("Edge FX colours the range a Target ducks.", x + 10, 128, 24, INK)
-    c.text("Set it on the Target track; a Key passes its sound through as it is.", x + 10, 166, 20, MUTED)
+    c.text("KEY", x + 10, 46, 22, PINK, "SemiBold")
+    c.text("Edge FX colours the range a Target ducks.", x + 10, 80, 22, INK)
+    c.text("Set it on the Target track; a Key passes its sound through as it is.", x + 10, 114, 18, MUTED)
     c.save(path)
 
 

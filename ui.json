@@ -1564,41 +1564,6 @@
         "empty",
         "empty",
         {
-          "param": "LFO",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Shape",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Rate",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
-          "param": "Depth",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
           "param": "FX",
           "widget": "knob",
           "overlay": "menu",
@@ -1658,6 +1623,41 @@
         {
           "param": "Live view",
           "widget": "switch"
+        },
+        {
+          "param": "LFO Target",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Shape",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Rate",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Depth",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         }
       ]
     }
