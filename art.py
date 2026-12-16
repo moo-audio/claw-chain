@@ -20,7 +20,8 @@ MAIN: the Setup column, and a monitor over the other three columns.
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
-CARVE: Band knobs | live spectrum (32 bands) | Dynamics knobs and the Live view switch.
+CARVE: the Target's knobs in pairs (Q-Link groups are rows): Low | High, Amount | Max Cut, Threshold | Live view,
+  Attack | Release, around the live spectrum (32 bands).
   page_carve.png     background: panels, grid, frequency labels, the Live view note
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
   ruler_source.png, legend_*.png, carve_cover_*.png   static, per Mode
@@ -326,12 +327,16 @@ def level_y(i):
     return GH - 4 - (GH - 8) * i / (LEVELS - 1)
 
 
+LV_HINT_Y = 312                             # the Live view hint: between rows 2 and 3 of the right column
+
+
 def spectrum_page(path):
-    """CARVE: Band knobs | the live spectrum | Dynamics knobs and Live view."""
+    """CARVE: the Target's knobs in pairs around the live spectrum (Q-Link groups are rows): Low | High,
+    Amount | Max Cut, Threshold | Live view, Attack | Release."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _column(c, 0, "Band")
-    _column(c, 3, "Dynamics")
+    _column(c, 0, "Carve")
+    _column(c, 3, "Tune")
     _display(c, SPEC, "Live spectrum")
     # ruler track
     c.panel((RX - 2, RY - 2, RW + 4, RH + 4), radius=6, fill="ff000000", outline="30ffffff")
@@ -348,8 +353,8 @@ def spectrum_page(path):
     _freq_labels(c, GX, GW, GY + GH + 8, 18, [(20, "20"), (50, "50"), (100, "100"), (200, "200"), (500, "500"),
                                               (1000, "1k"), (2000, "2k"), (5000, "5k"), (10000, "10k"), (20000, "20k")])
     # the legend is drawn per mode (legend_target.png / legend_source.png)
-    # what the Live view switch (the last slot of the Dynamics column) does: between its slot and the one above
-    c.text("Draws meters, spectrum, cat", A.SLOT_X[3] + 15, 466, 18, MUTED)
+    # what the Live view switch (row 3 of the right column) does: between its slot and the one above
+    c.text("Draws meters, spectrum, cat", A.SLOT_X[3] + 15, LV_HINT_Y, 18, MUTED)
     c.save(path)
 
 
@@ -366,13 +371,13 @@ def carve_cover_left(path):
 
 
 def carve_cover_right(path):
-    """CARVE, Mode Source: over the Dynamics column, leaving only the Live view switch's panel part."""
+    """CARVE, Mode Key: over the right column, leaving only a panel round the Live view switch (row 3)."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     x, y, w, h = A.column_rect(3)
-    top = A.SLOT_Y[3] - 46
-    c.panel((x, top, w, y + h - top), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
-    c.text("Draws meters, spectrum, cat", A.SLOT_X[3] + 15, 466, 18, MUTED)
+    top, bot = A.SLOT_Y[2] - 58, A.SLOT_Y[2] + A.SLOT_H + 10
+    c.panel((x, top, w, bot - top), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
+    c.text("Draws meters, spectrum, cat", A.SLOT_X[3] + 15, LV_HINT_Y, 18, MUTED)
     c.image().crop((x - 6, 0, A.PAGE_W, A.PAGE_H)).save(path, optimize=True)
 
 

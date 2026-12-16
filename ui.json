@@ -3,7 +3,7 @@
     "theme": "mpc-red",
     "accent": "ffff5c93"
   },
-  "qlinkGroups": "columns",
+  "qlinkGroups": "rows",
   "style": {
     "background": "ff0d0b10",
     "accent": "ffff5c93",
@@ -184,8 +184,12 @@
         "empty",
         "empty",
         {
-          "param": "Link",
-          "widget": "knob"
+          "param": "Listen",
+          "widget": "switch",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "param": "Low",
@@ -205,12 +209,8 @@
         },
         "empty",
         {
-          "param": "Listen",
-          "widget": "switch",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
+          "param": "Link",
+          "widget": "knob"
         },
         "empty",
         "empty",
@@ -1200,25 +1200,7 @@
         "empty",
         "empty",
         {
-          "param": "Threshold",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
           "param": "High",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        "empty",
-        "empty",
-        {
-          "param": "Attack",
           "widget": "knob",
           "visibleWhen": {
             "param": "Mode",
@@ -1236,7 +1218,7 @@
         "empty",
         "empty",
         {
-          "param": "Release",
+          "param": "Max Cut",
           "widget": "knob",
           "visibleWhen": {
             "param": "Mode",
@@ -1244,7 +1226,7 @@
           }
         },
         {
-          "param": "Max Cut",
+          "param": "Threshold",
           "widget": "knob",
           "visibleWhen": {
             "param": "Mode",
@@ -1256,6 +1238,24 @@
         {
           "param": "Live view",
           "widget": "switch"
+        },
+        {
+          "param": "Attack",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        "empty",
+        "empty",
+        {
+          "param": "Release",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         }
       ]
     }
