@@ -1,6 +1,7 @@
 # Claw Chain
 
-**Frequency-range sidechain for Akai MPC, by Moo.** A multiband (12-band) spectral sidechain, trackspacer-style:
+**Frequency-range sidechain for Akai MPC, by Moo.** It extends the idea of the MPC's built-in
+**Mother Ducker** with frequency limits, visualization and FX. A multiband (12-band) spectral sidechain, trackspacer-style:
 the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set.
 
 Put it on two tracks: the key track (kick, vocal…) in **Key** mode, the track that should make room (bass, pad…)

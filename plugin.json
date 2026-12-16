@@ -40,7 +40,7 @@
   ],
   "file32": "VST/claw-chain-arm32.so",
   "file64": "VST/claw-chain-arm64.so",
-  "description": "Spectral sidechain ducking, Trackspacer-style: the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set. One plugin, two roles: Key on the source track, Target on every track that makes room.",
+  "description": "Extends the idea of the MPC's built-in Mother Ducker with frequency limits, visuals and FX. Spectral sidechain ducking, Trackspacer-style: the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set. One plugin, two roles: Key on the source track, Target on every track that makes room.",
   "author": "Moo",
   "url": "https://github.com/moo-audio/claw-chain",
   "license": "MIT"
