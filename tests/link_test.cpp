@@ -226,6 +226,44 @@ int main(int argc, char** argv)
     idle.close();
     tgt.close();
 
+    // 6. no Source at all: a kick on the Target itself must not show any cut zone. The red zone is drawn against
+    //    the level before ducking; it must be measured on the same filter path as the output, or the filters'
+    //    delay on transients looks like a cut.
+    {
+        Inst lone; lone.open(entry);
+        lone.e->setParameter(lone.e, kLink, 1.0f);   // link 8: nobody sends there
+        lone.e->setParameter(lone.e, kLow, 0.0f);
+        lone.e->setParameter(lone.e, kHigh, 1.0f);
+        int worst = 0, worstBand = -1, shown = 0;
+        uint32_t noise = 12345;
+        for (long frame = 0; frame < (long)(3.0 * kSr); frame += kBlock)
+        {
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const double t = std::fmod((frame + i) / kSr, 0.25);   // kick: falling pitch, fast decay, a click
+                const double ph = 2 * kPi * (45.0 * t + 120.0 * (1 - std::exp(-t * 30.0)) / 30.0);
+                noise = noise * 1664525u + 1013904223u;
+                const double click = t < 0.004 ? ((double)(noise >> 8) / 8388608.0 - 1.0) : 0.0;
+                lone.l[i] = lone.r[i] = (float)(0.8 * std::sin(ph) * std::exp(-t * 12.0) + 0.5 * click);
+            }
+            lone.run();
+            for (int b = 0; b < 32; ++b)
+            {
+                const int in = (int)std::lround(lone.e->getParameter(lone.e, 47 + b) * 31);
+                const int raw = (int)std::lround(lone.e->getParameter(lone.e, 79 + b) * 63);
+                if (in == 0) continue;
+                ++shown;
+                const int out = raw >= 32 ? raw - 32 : 0;
+                if (in - out > worst) { worst = in - out; worstBand = b; }
+            }
+        }
+        const bool ok = worst == 0 && shown > 0;
+        std::printf("%s  %-58s worst %d steps (band %d), %d bars seen\n", ok ? "PASS" : "FAIL",
+                    "no Source: kick on the Target shows no cut zone", worst, worstBand + 1, shown);
+        if (!ok) ++fails;
+        lone.close();
+    }
+
     std::printf("\nResult: %s (%d failure%s)\n", fails ? "FAIL" : "PASS", fails, fails == 1 ? "" : "s");
     return fails ? 1 : 0;
 }

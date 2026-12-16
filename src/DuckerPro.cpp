@@ -422,35 +422,46 @@ private:
             // together with the active bands they add up to allpassTotal(input), so
             //   output = allpassTotal(input) + sum over active bands of (gain - 1) x band.
             // Listen Band: only the active bands, each times weight x gain.
+            // The spectrum's "before ducking" is allpassTotal(input) too, not the raw input: the output went through
+            // the same filters, which delay the lows of a transient by a few ms, and measured against the raw input
+            // that delay would show up as a cut on every kick even with no key. With all gains at 1 the two are
+            // identical, so no key means no red zone.
             const bool solo = listen == kListenBand;
-            float y[2][kChunk] = {};
-            if (!solo)
-            {
-                bank_.allpassTotal(x, m);
-                for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = x[ch][i];
-            }
+            float y[2][kChunk] = {};       // what is played
+            float d[2][kChunk] = {};       // Listen Band only: the ducked track, for the spectrum
+            bank_.allpassTotal(x, m);
+            if (!solo) for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = x[ch][i];
+            else       for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) d[ch][i] = x[ch][i];
             for (int b = 0; b < kBands; ++b)
             {
                 if (!bank_.bandOn(b)) continue;
-                const float wb = solo ? weight_[b] : 1.0f;
-                const float g0 = wb * gStart[b] - (solo ? 0.0f : 1.0f), gs = wb * gStep[b];
                 for (int ch = 0; ch < 2; ++ch)
                 {
                     const float* band = bands_[b][ch];
-                    float g = g0;
-                    for (int i = 0; i < m; ++i) { g += gs; y[ch][i] += g * band[i]; }
+                    float g = gStart[b] - 1.0f;
+                    if (!solo)
+                        for (int i = 0; i < m; ++i) { g += gStep[b]; y[ch][i] += g * band[i]; }
+                    else
+                    {
+                        const float wb = weight_[b];
+                        for (int i = 0; i < m; ++i) { g += gStep[b]; d[ch][i] += g * band[i]; y[ch][i] += wb * (g + 1.0f) * band[i]; }
+                    }
                 }
+            }
+            // The spectrum compares the same path before and after the band gains: not the Output level and not
+            // what Listen plays, so turning those does not paint a cut either.
+            for (int i = 0; i < m; ++i)
+            {
+                const uint32_t rp = (ringPos_ + (uint32_t)(c0 + i)) & kSpecMask;
+                ringIn_[rp] = 0.5f * (x[0][i] + x[1][i]);
+                ringOut_[rp] = solo ? 0.5f * (d[0][i] + d[1][i]) : 0.5f * (y[0][i] + y[1][i]);
             }
             if (listen == kListenKey) for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = keyBand[i];
             for (int i = 0; i < m; ++i)
             {
                 outGain_ += outStep;
-                const int k = c0 + i;
-                const uint32_t rp = (ringPos_ + (uint32_t)k) & kSpecMask;
-                ringIn_[rp] = 0.5f * (inL[k] + inR[k]);   // before writing the output: the host may process in place
-                outL[k] = y[0][i] * outGain_;
-                outR[k] = y[1][i] * outGain_;
-                ringOut_[rp] = 0.5f * (outL[k] + outR[k]);
+                outL[c0 + i] = y[0][i] * outGain_;
+                outR[c0 + i] = y[1][i] * outGain_;
             }
         }
         ringPos_ += (uint32_t)n;
