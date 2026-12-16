@@ -152,14 +152,14 @@ public:
     ClawSidechain() : mpc::Plugin(makeInfo())
     {
         using namespace mpc;
-        addParam(floatParam("output",  "Output",    -24.0f, 12.0f, 0.0f, "dB", 1));
-        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 80.0f, "%", 0));
-        addParam(floatParam("maxcut",  "Max Cut",     0.0f, kMeterMaxCutDb, 12.0f, "dB", 1));
-        addParam(floatParam("thresh",  "Threshold", -60.0f, 0.0f, -36.0f, "dB", 1));
-        addParam(logParam  ("low",     "Low",        20.0f, 20000.0f, 20.0f, "Hz", 0));
-        addParam(logParam  ("high",    "High",       20.0f, 20000.0f, 630.0f, "Hz", 0));
-        addParam(logParam  ("attack",  "Attack",      0.5f, 100.0f, 1.0f, "ms", 1));
-        addParam(logParam  ("release", "Release",    10.0f, 1000.0f, 110.0f, "ms", 0));
+        addParam(floatParam("output",  "Output",    -24.0f, 12.0f, 0.0f, "", 1));
+        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 80.0f, "", 0));
+        addParam(floatParam("maxcut",  "Max Cut",     0.0f, kMeterMaxCutDb, 12.0f, "", 1));
+        addParam(floatParam("thresh",  "Threshold", -60.0f, 0.0f, -36.0f, "", 1));
+        addParam(logParam  ("low",     "Low",        20.0f, 20000.0f, 20.0f, "", 0));
+        addParam(logParam  ("high",    "High",       20.0f, 20000.0f, 630.0f, "", 0));
+        addParam(logParam  ("attack",  "Attack",      0.5f, 100.0f, 1.0f, "", 1));
+        addParam(logParam  ("release", "Release",    10.0f, 1000.0f, 110.0f, "", 0));
         // Two plain choices (it used to be Off / Band / Key; a saved Key now opens as Band only).
         addParam(choiceParam("listen", "Listen", {"Full track", "Band only"}, kListenFull));
         addParam(choiceParam("mode",   "Mode",   {"Target", "Source"}, kModeTarget));
@@ -168,8 +168,8 @@ public:
         addParam(choiceParam("link",   "Link",   {"1", "2", "3", "4", "5", "6", "7", "8"}, 0));
         // Shown as "Live view" on the SPECTRUM page: it switches the spectrum, the meters and the cat (id unchanged).
         addParam(choiceParam("meters", "Live view", {"Off", "On"}, 1));
-        addParam(floatParam("keylvl",  "Key Level", kMeterFloorDb, 0.0f, kMeterFloorDb, "dB", 1));
-        addParam(floatParam("gr",      "Reduction",   0.0f, kMeterMaxCutDb, 0.0f, "dB", 1));
+        addParam(floatParam("keylvl",  "Key Level", kMeterFloorDb, 0.0f, kMeterFloorDb, "", 1));
+        addParam(floatParam("gr",      "Reduction",   0.0f, kMeterMaxCutDb, 0.0f, "", 1));
         addParam(choiceParam("status", "Status", {"No Source", "Linked", "Sending", "Link Busy"}, kStatusNoSource));
         // Spectrum read-outs (appended; the plugin writes them, the screen follows them).
         const char* groups[3][2] = { {"sk", "Key"}, {"si", "In"}, {"so", "Out"} };
@@ -286,16 +286,27 @@ public:
         processTarget(g_links[link], inL, inR, outL, outR, n, outStep);
     }
 
+    // The text the MPC shows for a value. The MPC's knob labels show this text only (not the parameter's unit), so
+    // the unit is part of the text here and the parameters declare no unit of their own: "12.0 dB", "630 Hz", "1.20 kHz".
     bool formatValue(int index, float plain, std::string& out) override
     {
         char buf[32];
-        if (index == kReduction) { std::snprintf(buf, sizeof(buf), plain < 0.05f ? "0.0" : "-%.1f", (double)plain); out = buf; return true; }
-        if (index == kKeyLevel && plain <= kMeterFloorDb + 0.05f) { out = "-inf"; return true; }
-        if ((index == kLow || index == kHigh) && plain >= 1000.0f)
+        auto num = [&](const char* fmt, double v) { std::snprintf(buf, sizeof(buf), fmt, v); out = buf; return true; };
+        switch (index)
         {
-            std::snprintf(buf, sizeof(buf), plain >= 10000.0f ? "%.1fk" : "%.2fk", (double)(plain * 0.001f)); out = buf; return true;
+            case kOutput: case kMaxCut: case kThreshold: case kKeyLevel:
+                if (index == kKeyLevel && plain <= kMeterFloorDb + 0.05f) { out = "-inf dB"; return true; }
+                return num(std::fabs(plain) < 0.05f ? "0.0 dB" : "%.1f dB", (double)plain);
+            case kReduction: return num(plain < 0.05f ? "0.0 dB" : "-%.1f dB", (double)plain);
+            case kAmount:    return num("%.0f %%", (double)plain);
+            case kLow: case kHigh:
+                if (plain >= 10000.0f) return num("%.1f kHz", plain * 0.001);
+                if (plain >= 1000.0f)  return num("%.2f kHz", plain * 0.001);
+                return num("%.0f Hz", (double)plain);
+            case kAttack:  return num(plain < 10.0f ? "%.1f ms" : "%.0f ms", (double)plain);
+            case kRelease: return num("%.0f ms", (double)plain);
+            default: return false;
         }
-        return false;
     }
 
 private:
