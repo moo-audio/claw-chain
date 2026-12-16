@@ -1,4 +1,4 @@
-# Claw Sidechain
+# Claw Chain
 
 **Frequency-range sidechain for Akai MPC, by Moo.** A multiband (12-band) spectral sidechain, trackspacer-style:
 the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set.
@@ -13,8 +13,9 @@ pad. **Amount** is the one strength knob: 20% a touch, 50% clearly, 100% the ran
 - **Frequency range control** (Low / High), Amount, Threshold, Attack, Release, Listen Band only.
 - **Edge FX** (experimental): Drive, Bloom or Ring on the edge of the ducked range, as hard as the key ducks it.
 - **Gen1 and Gen2**: 32-bit and 64-bit MPCs, MPC 3 desktop, Knob FX on the MPC Sample.
-- **Tested** (v1.0.0, 2026-12-16): MPC Live III (Gen2) and MPC One (Gen1) standalone, MPC OS 3.11.0; MPC 3 desktop
-  3.11.0 on Windows. On the MPC One a Target uses about 10% CPU. Not yet tested on the MPC Sample.
+- **Light when idle**: when the track and the key are both silent (transport stopped), the filter banks sleep and a
+  Target costs about a tenth of its playing CPU; the first sound wakes it with no delay and no change in the sound.
+- **Tested**: see "Где проверено" below.
 
 Keywords: sidechain, spectral sidechain, multiband sidechain, frequency-range ducking, dynamic EQ, trackspacer,
 kick and bass, make room, mix space.
@@ -240,7 +241,7 @@ Make Room, Vocal Space, Snare Pocket, Hat Hole, Full Pump, Gentle Glue — бе�
 
 ## Быстрый старт на MPC
 
-1. Трек с киком → Insert FX → External Plugins → **Claw Sidechain** → Mode: **Key**, Link **#1**.
+1. Трек с киком → Insert FX → External Plugins → **Claw Chain** → Mode: **Key**, Link **#1**.
 2. Трек с басом → тот же плагин → Mode: **Target**, Link **#1**. Статус должен стать **LINKED**.
 3. Пресет по умолчанию **Kick vs Bass** (Low 20 Гц, High 630 Гц: от самого низа до середины, Amount 70 %) — бас уступает
    место кику.
@@ -273,7 +274,7 @@ macOS / Linux:
 32/64-bit MPC и для MPC desktop (Windows x64/ARM64, macOS Intel/Apple Silicon), прогоняет симулятор хоста SDK
 и двухинстансный тест линка (`tests/link_test.cpp`).
 
-Результат: `build/Moo - VST - Claw Sidechain/` — эту папку копируют в `VST2 Plugins`.
+Результат: `build/Moo - VST - Claw Chain/` — эту папку копируют в `VST2 Plugins`.
 
 Картинки экрана рисует `art.py` (нужен Pillow: `pip install Pillow`); PNG уже лежат в `assets/`, для сборки
 они не перерисовываются.
@@ -289,12 +290,12 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
    ```powershell
    .\scripts\build.ps1 -Install
    ```
-   Плагин попадёт в `Документы\MPC 3\VST2 Plugins\Moo - VST - Claw Sidechain`.
+   Плагин попадёт в `Документы\MPC 3\VST2 Plugins\Moo - VST - Claw Chain`.
    (Вручную: скопировать папку из `build\` туда же.)
 2. Если MPC 3 открыт: **Tools > Rescan 'External' Plugins**. Если закрыт — плагин появится при следующем запуске.
    В desktop переключателя External Plugin Support нет, плагины видны всегда.
 3. Создайте две дорожки: на одной кик/лупа барабанов, на другой бас или пэд.
-4. На первой: Insert → **External Plugins → Claw Sidechain**, Mode **Key**.
+4. На первой: Insert → **External Plugins → Claw Chain**, Mode **Key**.
    На второй: тот же плагин, Mode **Target**, Link тот же. Статус → **LINKED**, на CUT видно подавление.
 5. Проверьте Listen: Band only, пресеты, сохранение и повторное открытие проекта.
 6. После пересборки: на Windows загруженную DLL заменить нельзя — закройте проект (или MPC 3),
@@ -321,35 +322,34 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 
 | Версия | Где | Версия MPC | Дата |
 |---|---|---|---|
-| 1.0.0 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-16 |
-| 1.0.0 | MPC One (Gen1), standalone | MPC OS 3.11.0 | 2026-12-16 |
 | 1.0.0 | MPC 3 desktop, Windows | 3.11.0 | 2026-12-16 |
 
-На MPC One Target добавляет около 10 % к CPU-метру, даже когда ключ молчит: банк фильтров работает всё время.
-Остальные Gen1 (Live, Live II, X, Force) устроены так же, как MPC One, но отдельно не проверялись; MPC Sample не
-проверялся. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
+Запись для MPC Live III (Gen2) появится после проверки этой сборки. Предыдущая сборка (под именем Claw Sidechain,
+без сна в тишине) работала на MPC Live III и MPC One (Gen1), MPC OS 3.11.0; на MPC One Target брал около 10 %
+CPU-метра. Эта сборка на Gen1 ещё не проверялась; MPC Sample не проверялся. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
 
 ## Каталог Open MPC
 
 Плагин подаётся в каталог [open-mpc/mpc-vst-plugins](https://github.com/open-mpc/mpc-vst-plugins) как сборка SDK:
 каталог сам перепаковывает её под Gen1 (armv7) и Gen2 (aarch64).
 
-- **Релиз:** GitHub release `v1.0.0` (не prerelease) с одним файлом `claw-sidechain-1.0.0-mpc-sdk.zip` — это
-  `dist/claw-sidechain-1.0.0-mpc.zip` из `tools/package.py` SDK, переименованный. Внутри папка
-  `Moo - VST - Claw Sidechain/` с `plugin.json` (`file32` + `file64`), `version.xml` и `Plugin Skins/TUI.json`.
+- **Релиз:** GitHub release `v1.0.0` (не prerelease) с одним файлом `claw-chain-1.0.0-mpc-sdk.zip` — это
+  `dist/claw-chain-1.0.0-mpc.zip` из `tools/package.py` SDK, переименованный. Внутри папка
+  `Moo - VST - Claw Chain/` с `plugin.json` (`file32` + `file64`), `version.xml` и `Plugin Skins/TUI.json`.
   Теги не переиспользовать: пересозданный релиз ломает SHA-256 в PR каталога.
-- **Запись каталога:** `docs/catalog/claw-sidechain.json` — её копия уходит PR-ом в `catalog/plugins/claw-sidechain.json`.
+- **Запись каталога:** `docs/catalog/claw-chain.json` — её копия уходит PR-ом в `catalog/plugins/claw-chain.json`.
   Картинка в ней ссылается на `catalog-card.png` по коммиту, не по ветке (правила каталога: тег или коммит).
 - **Verified Gen2:** считается каталогом каждую ночь: у последнего стабильного релиза есть запись в `tested.json`
-  (в корне репозитория) с устройством, где в названии есть «Gen2» (Live III); запись с любым другим устройством (MPC One)
-  даёт **Verified Gen1**.
+  (в корне репозитория) с устройством, где в названии есть «Gen2» (Live III); запись с любым другим устройством (например,
+  MPC One) даёт **Verified Gen1**.
 - **Новая версия:** поднять `version` в `plugin.json`, проверить на устройстве, добавить запись в `tested.json`,
   выпустить релиз с новым тегом.
 
 ## Ограничения (честно)
 
-- **В микшере MPC имя обрезано** до «Claw .echain»: MPC показывает около 12 символов имени, отдельного
-  короткого имени для слота Insert у плагинов нет (`shortName` работает только на MPC Sample).
+- **Имя в микшере MPC**: внешним плагинам MPC режет длинные имена («Claw Sidechain» показывалось как
+  «Claw .echain»), отдельного короткого имени для слота Insert нет (`shortName` работает только на MPC Sample).
+  Поэтому имя короткое: «Claw Chain» помещается целиком.
 - **Задержка ключа до одного блока** (128 сэмплов по умолчанию ≈ 3 мс): треки обрабатываются по очереди,
   и если Target обработан раньше Key, он видит ключ предыдущего блока. На слух при Attack ≥ 1 ms незаметно.
 - Один Key на Link. Второй Key с тем же Link показывает **Link Busy** и не отправляет.
@@ -363,8 +363,9 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
   перезапишет. Если они пишутся в автоматизацию, выключите **Live view** (страница FX).
 - CPU: банк фильтров заметно тяжелее одной полосы. Target на десктопе: ~0.9 % ядра при Low…High 20–630 Гц,
   ~1.5 % на всём диапазоне (плюс анализ ключа, пока Key на связи); узкий Low…High дешевле, Live view Off экономит
-  ещё ~0.15 %. На MPC (ARM) это в несколько раз больше: на MPC One один Target — около 10 % CPU-метра, даже без ключа.
-  Сузьте Low…High и проверьте CPU-метр с вашими инстансами.
+  ещё ~0.15 %. На MPC (ARM) это в несколько раз больше: на MPC One один Target играя брал около 10 % CPU-метра.
+  В тишине (трек и ключ молчат 0.25 с, подавление и эффект затихли) банки фильтров спят: Target на десктопе
+  ~0.1 % вместо ~1.1 %. Сузьте Low…High и проверьте CPU-метр с вашими инстансами.
 
 ## Лицензия
 

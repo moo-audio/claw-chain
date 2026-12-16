@@ -7,7 +7,7 @@
 //   5. a different Link number does not duck.
 //
 //   build:  zig c++ -std=c++17 -O2 -I<sdk>/framework tests/link_test.cpp -o build/link_test(.exe)
-//   run:    build/link_test build/native/claw-sidechain.(dll|so|dylib)
+//   run:    build/link_test build/native/claw-chain.(dll|so|dylib)
 //
 // SPDX-License-Identifier: MIT
 
@@ -631,6 +631,48 @@ int main(int argc, char** argv)
             const double withKey = diffDb(run(true, true), run(true, false));
             const double noKey = diffDb(run(false, true), run(false, false));
             check(withKey > -60.0 && noKey < -120.0, "LFO on Mix: changes hits, nothing with no key (dB)", withKey, noKey);
+        }
+        // m) Sleep: after a silence the banks sleep; when sound returns the output must be exactly what a fresh, never-
+        //    sleeping instance gives (sound 1 s, silence 2 s, sound 2 s vs a fresh pair playing the same 2 s), and the
+        //    output during the silence must stay silent.
+        {
+            auto play = [&](Inst& src, Inst& tgt, double t0, double secs, bool sound, std::vector<float>* out) {
+                const long blocks = (long)(secs * kSr) / kBlock;
+                double peak = 0.0;
+                for (long k = 0; k < blocks; ++k)
+                {
+                    for (int i = 0; i < kBlock; ++i)
+                    {
+                        const double t = t0 + (k * kBlock + i) / kSr;
+                        src.l[i] = src.r[i] = sound && keyOn(t) ? (float)(0.8 * std::sin(2 * kPi * 60.0 * t)) : 0.0f;
+                        tgt.l[i] = tgt.r[i] = sound ? (float)(0.4 * std::sin(2 * kPi * 80.0 * t)) : 0.0f;
+                    }
+                    src.run(); tgt.run();
+                    for (int i = 0; i < kBlock; ++i)
+                    {
+                        peak = std::fmax(peak, std::fabs(tgt.l[i]));
+                        if (out) out->push_back(tgt.l[i]);
+                    }
+                }
+                return peak;
+            };
+            std::vector<float> a, b;
+            Inst s1, t1; s1.open(entry); t1.open(entry); s1.e->setParameter(s1.e, kMode, 1.0f);
+            play(s1, t1, 0.0, 1.0, true, nullptr);
+            play(s1, t1, 0.0, 1.0, false, nullptr);                                 // the filters ring out, then sleep
+            const double silentPeak = play(s1, t1, 0.0, 1.0, false, nullptr);      // asleep: silence
+            play(s1, t1, 0.0, 2.0, true, &a);
+            s1.close(); t1.close();
+            Inst s2, t2; s2.open(entry); t2.open(entry); s2.e->setParameter(s2.e, kMode, 1.0f);
+            play(s2, t2, 0.0, 2.0, true, &b);
+            s2.close(); t2.close();
+            double diff = 0.0, ref = 0.0;
+            for (size_t i = 0; i < a.size() && i < b.size(); ++i) { diff = std::fmax(diff, std::fabs(a[i] - b[i])); ref = std::fmax(ref, std::fabs(b[i])); }
+            const double diffDb = 20.0 * std::log10(diff / ref + 1e-12);
+            const bool ok = silentPeak < 1e-6 && diffDb < -80.0;
+            std::printf("%s  %-58s silence peak %.1e, after waking vs fresh %.1f dB\n", ok ? "PASS" : "FAIL",
+                        "Sleep in silence: wakes exactly like a fresh instance", silentPeak, diffDb);
+            if (!ok) ++fails;
         }
         // l) Character and Width say what they do: their texts change with the effect and the edge
         {

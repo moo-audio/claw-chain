@@ -1,4 +1,4 @@
-// spectrum.h - a small FFT band analyzer for the on-screen spectrum of Claw Sidechain.
+// spectrum.h - a small FFT band analyzer for the on-screen spectrum of Claw Chain.
 //
 // SPDX-License-Identifier: MIT
 //

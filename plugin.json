@@ -1,5 +1,5 @@
 {
-  "name": "Claw Sidechain",
+  "name": "Claw Chain",
   "manufacturer": "Moo",
   "version": "1.0.0",
   "sdk-version": "1.2",
@@ -9,7 +9,7 @@
   "numInputs": 2,
   "numOutputs": 2,
   "category": "Effect",
-  "shortName": "Claw SC",
+  "shortName": "Claw Chain",
   "knobs": [
     {
       "parameter": 1,
@@ -38,9 +38,9 @@
       "label": "Mode"
     }
   ],
-  "file32": "VST/claw-sidechain-arm32.so",
-  "file64": "VST/claw-sidechain-arm64.so",
-  "description": "Frequency-range sidechain (spectral, 12 bands, trackspacer-style): a Key instance on the key track pushes every Target instance on the same link down inside Low..High, deepest where the key's spectrum is loudest.",
+  "file32": "VST/claw-chain-arm32.so",
+  "file64": "VST/claw-chain-arm64.so",
+  "description": "Spectral sidechain ducking, Trackspacer-style: the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set. One plugin, two roles: Key on the source track, Target on every track that makes room.",
   "author": "Moo",
   "url": "https://github.com/moo-audio/claw-sidechain",
   "license": "MIT"

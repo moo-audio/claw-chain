@@ -1,4 +1,4 @@
-// bandbank.h - a 12-band Linkwitz-Riley filter bank for Claw Sidechain's spectral sidechain.
+// bandbank.h - a 12-band Linkwitz-Riley filter bank for Claw Chain's spectral sidechain.
 //
 // SPDX-License-Identifier: MIT
 //

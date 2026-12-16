@@ -1,6 +1,6 @@
 {
-  "id": "claw-sidechain",
-  "name": "Claw Sidechain",
+  "id": "claw-chain",
+  "name": "Claw Chain",
   "author": "moo-audio",
   "repo": "moo-audio/claw-sidechain",
   "kind": "effect",

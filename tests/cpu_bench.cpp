@@ -1,10 +1,10 @@
-// cpu_bench.cpp - how much CPU Claw Sidechain takes, with Meters On and Off. Loads the plugin once and runs a linked
+// cpu_bench.cpp - how much CPU Claw Chain takes, with Meters On and Off. Loads the plugin once and runs a linked
 // pair like on the MPC: a Source (kick bursts) and a Target (a busy bass-and-hats signal), 128-frame blocks at
 // 44.1 kHz. Reports each instance's time as a share of real time on this computer, and how many parameter
 // updates per second the plugin sends the host (the meters, the spectrum and the cat).
 //
 //   build:  zig c++ -std=c++17 -O2 -I<sdk>/framework tests/cpu_bench.cpp -o build/cpu_bench(.exe)
-//   run:    build/cpu_bench build/native/claw-sidechain.(dll|so|dylib)
+//   run:    build/cpu_bench build/native/claw-chain.(dll|so|dylib)
 //
 // SPDX-License-Identifier: MIT
 
@@ -65,7 +65,8 @@ struct Inst
 
 struct Measure { double src, tgt, updatesPerSec; };
 
-static Measure run(EntryProc entry, float meters, float low, float high, double audioSeconds, float fx = 0.0f, float edge = 0.0f)
+static Measure run(EntryProc entry, float meters, float low, float high, double audioSeconds, float fx = 0.0f, float edge = 0.0f,
+                   bool silent = false)
 {
     Inst src, tgt;
     src.open(entry); tgt.open(entry);
@@ -95,6 +96,7 @@ static Measure run(EntryProc entry, float meters, float low, float high, double 
                 const double bass = 0.4 * std::sin(2 * kPi * 55.0 * t) + 0.2 * std::sin(2 * kPi * 110.0 * t);
                 tgt.l[i] = (float)(bass + 0.15 * hat);
                 tgt.r[i] = (float)(bass - 0.15 * hat);
+                if (silent) src.l[i] = src.r[i] = tgt.l[i] = tgt.r[i] = 0.0f;   // transport stopped: both tracks silent
             }
             src.run(); tgt.run();
         }
@@ -141,6 +143,18 @@ int main(int argc, char** argv)
             if (m.src + m.tgt < best.src + best.tgt) best = m;
         }
         std::printf("%-27s %-7s %9.3f%% %9.3f%% %14.0f\n", f.name, "On", best.src, best.tgt, best.updatesPerSec);
+    }
+    // Silence (transport stopped), Kick vs Bass range, Meters on, with and without an Edge FX.
+    for (float fx : { 0.0f, 0.75f })
+    {
+        Measure best{ 1e9, 1e9, 0 };
+        for (int rep = 0; rep < 5; ++rep)
+        {
+            const Measure m = run(entry, 1.0f, lowDef, highDef, 10.0, fx, 0.0f, true);
+            if (m.src + m.tgt < best.src + best.tgt) best = m;
+        }
+        std::printf("%-27s %-7s %9.3f%% %9.3f%% %14.0f\n", fx > 0 ? "Silence, FX Ring" : "Silence", "On", best.src, best.tgt,
+                    best.updatesPerSec);
     }
     std::printf("\n%% = time spent in the plugin per second of audio, on one core of this computer.\n");
     return 0;

@@ -1,4 +1,4 @@
-# build.ps1 - build Claw Sidechain for standalone MPCs + MPC desktop (Windows/macOS), then test it.
+# build.ps1 - build Claw Chain for standalone MPCs + MPC desktop (Windows/macOS), then test it.
 #
 #   .\scripts\build.ps1                 build everything, run host_sim + the two-instance link test
 #   .\scripts\build.ps1 -Install        ...and install into the MPC software on this computer
@@ -30,7 +30,7 @@ $platforms = if ($ThisPlatformOnly) { @("--desktop-platforms", "this") } else { 
 & $Py (Join-Path $Sdk "tools\build.py") $Root --desktop @platforms
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
-$Dll = Join-Path $Root "build\native\claw-sidechain.dll"
+$Dll = Join-Path $Root "build\native\claw-chain.dll"
 & (Join-Path $Sdk ".sdk-tools\host_sim.exe") $Dll test --seconds 3 --wav (Join-Path $Root "build\test.wav")
 if ($LASTEXITCODE -ne 0) { throw "host_sim test failed" }
 

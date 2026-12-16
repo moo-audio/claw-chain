@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""art.py - draws Claw Sidechain's screen artwork into assets/.
+"""art.py - draws Claw Chain's screen artwork into assets/.
 
     python art.py            (needs Pillow and the MPC Plugin SDK; the PNGs are committed, so building does not)
 

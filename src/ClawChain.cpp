@@ -1,4 +1,4 @@
-// Claw Sidechain - frequency-range ("spectral") sidechain for the MPC, by Moo.
+// Claw Chain - frequency-range ("spectral") sidechain for the MPC, by Moo.
 //
 // SPDX-License-Identifier: MIT
 //
@@ -8,8 +8,8 @@
 // The MPC gives an insert effect exactly two inputs: there is no sidechain bus.
 // So the plugin is used TWICE, as two instances of the same plugin:
 //
-//   track with the KEY sound (kick, vocal...)   -> Claw Sidechain, Mode = Source
-//   track that should MAKE ROOM (bass, pad...)   -> Claw Sidechain, Mode = Target
+//   track with the KEY sound (kick, vocal...)   -> Claw Chain, Mode = Source
+//   track that should MAKE ROOM (bass, pad...)   -> Claw Chain, Mode = Target
 //
 // Both instances run inside the same MPC process and share one small piece of
 // memory (the "link"). The Source instance copies its audio (mono) into a ring
@@ -132,6 +132,8 @@ enum ParamIndex
 
 enum Mode   { kModeTarget = 0, kModeKey = 1 };   // "Key" was called "Source" (same index, projects keep it)
 enum Listen { kListenFull = 0, kListenBand = 1 };
+constexpr float kSilentPeak = 3.0e-5f;    // -90 dBFS: below this a track counts as silent (Sleep)
+constexpr float kSleepSeconds = 0.25f;    // silent this long, with nothing ringing on, before the banks sleep
 constexpr float kRingMinHz = 150.0f;   // Ring's tone at a low edge is taken octaves up to at least this
 enum FxType { kFxOff = 0, kFxDriveT = 1, kFxBloom = 2, kFxRing = 3, kFxCrush = 4 };
 enum FxTiming { kTimingHit = 0, kTimingRelease = 1 };
@@ -225,13 +227,13 @@ Link g_links[kNumLinks];
 
 } // namespace
 
-class ClawSidechain : public mpc::Plugin
+class ClawChain : public mpc::Plugin
 {
 public:
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo i;
-        i.name = "Claw Sidechain";
+        i.name = "Claw Chain";
         i.vendor = "Moo";
         i.uniqueId = MPC_FOURCC('M', 'N', 'C', 'u');   // == "uid" in plugin.json
         i.version = 1000;
@@ -242,7 +244,7 @@ public:
         return i;
     }
 
-    ClawSidechain() : mpc::Plugin(makeInfo())
+    ClawChain() : mpc::Plugin(makeInfo())
     {
         using namespace mpc;
         // "Level" (id "output"): a Target's output level; on a Source the level its key goes into the Link at.
@@ -308,7 +310,7 @@ public:
             addParam(choiceParam("lforate", "Rate", rates, kLfoRateDefault));
         }
         addParam(floatParam("lfodepth",  "Depth", 0.0f, 100.0f, 50.0f, "", 0));
-        if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
+        if (numParams() != kNumParams) mpc::log("ClawChain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
         keyBank_.prepare(44100.0, false);
@@ -352,7 +354,7 @@ public:
         program("Bloom Bass",   {{kAmount, 85}, {kLow, 20}, {kHigh, 315}, {kAttack, 1}, {kRelease, 140}}, 4);
     }
 
-    ~ClawSidechain() override { releaseLink(); }
+    ~ClawChain() override { releaseLink(); }
 
     void prepare(double sampleRate, int /*maxBlockSize*/) override
     {
@@ -390,6 +392,7 @@ public:
         keyBank_.reset();
         for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; }
         fxReset();
+        quietSamples_ = 0; asleep_ = false;
         outGain_ = dbToGain(get(kOutput));
         lastSeenPos_ = 0xFFFFFFFFu;
         staleSamples_ = 1 << 30;
@@ -565,6 +568,42 @@ private:
         lastSeenPos_ = pos;
         const bool linked = owner != nullptr && owner != this && staleSamples_ < (int)(0.25 * sampleRate_);
         const uint32_t start = pos - (uint32_t)n;   // the newest n key samples
+
+        // Sleep. When the track and the key have both been silent for kSleepSeconds and nothing rings on any more (no
+        // cut, no effect, no Tail), the output is silence however it is computed: the filter banks (most of the work)
+        // are skipped and the input passes through. The first sound wakes it in the same block, from cleared filters,
+        // exactly as the running banks would have met it (their state has decayed to nothing by then).
+        float inPk = 0.0f, keyPk = 0.0f;
+        for (int i = 0; i < n; ++i) inPk = std::fmax(inPk, std::fmax(std::fabs(inL[i]), std::fabs(inR[i])));
+        if (linked) for (int i = 0; i < n; ++i) keyPk = std::fmax(keyPk, std::fabs(L.ring[(start + (uint32_t)i) & kRingMask]));
+        quietSamples_ = (inPk < kSilentPeak && keyPk < kSilentPeak) ? std::min(quietSamples_ + n, 1 << 30) : 0;
+        if (quietSamples_ >= (int)(kSleepSeconds * sampleRate_) && (asleep_ || settled()))
+        {
+            if (!asleep_)
+            {
+                asleep_ = true;
+                bank_.reset();
+                keyBank_.reset();
+                keyIdle_ = true;
+                for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; }
+                fxReset();
+            }
+            for (int i = 0; i < n; ++i)
+            {
+                const uint32_t rp = (ringPos_ + (uint32_t)i) & kSpecMask;
+                ringIn_[rp] = ringOut_[rp] = 0.5f * (inL[i] + inR[i]);
+                outGain_ += outStep;
+                outL[i] = inL[i] * outGain_;
+                outR[i] = inR[i] * outGain_;
+            }
+            ringPos_ += (uint32_t)n;
+            updateLfo(transport_, n);
+            fxGlowMax_ = 0.0f; fxAmtMax_ = 0.0f;
+            updateMeters(n, 0.0f, 0.0f, linked ? kStatusLinked : kStatusNoSource);
+            spectrumStep(linked ? &L : nullptr, false);
+            return;
+        }
+        asleep_ = false;
 
         const float amount = get(kAmount) * 0.01f;
         const float maxCut = amountToCutDb(amount);
@@ -1275,6 +1314,16 @@ private:
     TargetBank bank_;                        // the target, L and R (phase compensated)
     KeyBank keyBank_;                        // the key (mono)
     bool keyIdle_ = false;
+    int quietSamples_ = 0;                     // how long the track and the key have both been silent
+    bool asleep_ = false;                      // the filter banks are skipped (see processTarget)
+
+    // Nothing rings on: no band is cut, no effect sounds and no Tail is holding one (Sleep may start).
+    bool settled() const
+    {
+        for (int b = 0; b < kBands; ++b) if (bandCut_[b] > 1.0e-3f) return false;
+        for (int g = 0; g < 2; ++g) if (fxLevel_[g] > 1.0e-5f || fxTail_[g] > 1.0e-3f || fxTailLeft_[g] > 0) return false;
+        return true;
+    }
     TargetBank::Buffers bands_[kBands] = {};  // scratch: the target's bands
     KeyBank::Buffers keyBands_[kBands] = {};
     float bandEnv_[kBands] = {}, bandGain_[kBands] = {}, weight_[kBands] = {};
@@ -1322,4 +1371,4 @@ private:
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;
 };
 
-MPC_PLUGIN_ENTRY(ClawSidechain)
+MPC_PLUGIN_ENTRY(ClawChain)

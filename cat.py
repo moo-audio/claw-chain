@@ -1,4 +1,4 @@
-"""cat.py - Claw Sidechain's mascot: a punk cat that punches a speaker as hard as the plugin cuts.
+"""cat.py - Claw Chain's mascot: a punk cat that punches a speaker as hard as the plugin cuts.
 
 The drawings are in art-src/cat (white background). This file cuts them out and builds the film strips that the
 main page shows; art.py calls it. Frames follow the read-only parameter Cat (id "duck", 0..31), which the plugin sets from
