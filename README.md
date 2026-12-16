@@ -150,7 +150,7 @@ Hat Hole, Full Pump, Gentle Glue.
 ## Сборка
 
 ```
-git clone --recurse-submodules https://github.com/mikhail-eremin/claw-sidechain.git
+git clone --recurse-submodules https://github.com/moo-audio/claw-sidechain.git
 cd claw-sidechain
 ```
 
