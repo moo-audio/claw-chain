@@ -13,8 +13,8 @@ pad. **Amount** is the one strength knob: 20% a touch, 50% clearly, 100% the ran
 - **Frequency range control** (Low / High), Amount, Threshold, Attack, Release, Listen Band only.
 - **Edge FX** (experimental): Drive, Bloom or Ring on the edge of the ducked range, as hard as the key ducks it.
 - **Gen1 and Gen2**: 32-bit and 64-bit MPCs, MPC 3 desktop, Knob FX on the MPC Sample.
-- **Tested** (v1.0.0, 2026-12-16): MPC Live III (Gen2) standalone, MPC OS 3.11.0; MPC 3 desktop 3.11.0 on Windows.
-  Not yet tested on a Gen1 MPC or on the MPC Sample.
+- **Tested** (v1.0.0, 2026-12-16): MPC Live III (Gen2) and MPC One (Gen1) standalone, MPC OS 3.11.0; MPC 3 desktop
+  3.11.0 on Windows. On the MPC One a Target uses about 10% CPU. Not yet tested on the MPC Sample.
 
 Keywords: sidechain, spectral sidechain, multiband sidechain, frequency-range ducking, dynamic EQ, trackspacer,
 kick and bass, make room, mix space.
@@ -322,10 +322,12 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 | Версия | Где | Версия MPC | Дата |
 |---|---|---|---|
 | 1.0.0 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-16 |
+| 1.0.0 | MPC One (Gen1), standalone | MPC OS 3.11.0 | 2026-12-16 |
 | 1.0.0 | MPC 3 desktop, Windows | 3.11.0 | 2026-12-16 |
 
-Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверялись: сборка для них есть, но на железе её никто не
-запускал. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
+На MPC One Target добавляет около 10 % к CPU-метру, даже когда ключ молчит: банк фильтров работает всё время.
+Остальные Gen1 (Live, Live II, X, Force) устроены так же, как MPC One, но отдельно не проверялись; MPC Sample не
+проверялся. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
 
 ## Каталог Open MPC
 
@@ -339,8 +341,8 @@ Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверял
 - **Запись каталога:** `docs/catalog/claw-sidechain.json` — её копия уходит PR-ом в `catalog/plugins/claw-sidechain.json`.
   Картинка в ней ссылается на `catalog-card.png` по коммиту, не по ветке (правила каталога: тег или коммит).
 - **Verified Gen2:** считается каталогом каждую ночь: у последнего стабильного релиза есть запись в `tested.json`
-  (в корне репозитория) с устройством, где в названии есть «Gen2». Gen1 не проверялся, поэтому для Gen1 плагин
-  будет просто «Listed».
+  (в корне репозитория) с устройством, где в названии есть «Gen2» (Live III); запись с любым другим устройством (MPC One)
+  даёт **Verified Gen1**.
 - **Новая версия:** поднять `version` в `plugin.json`, проверить на устройстве, добавить запись в `tested.json`,
   выпустить релиз с новым тегом.
 
@@ -361,7 +363,8 @@ Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверял
   перезапишет. Если они пишутся в автоматизацию, выключите **Live view** (страница FX).
 - CPU: банк фильтров заметно тяжелее одной полосы. Target на десктопе: ~0.9 % ядра при Low…High 20–630 Гц,
   ~1.5 % на всём диапазоне (плюс анализ ключа, пока Key на связи); узкий Low…High дешевле, Live view Off экономит
-  ещё ~0.15 %. На MPC (ARM) это в несколько раз больше: проверьте CPU-метр с вашими инстансами.
+  ещё ~0.15 %. На MPC (ARM) это в несколько раз больше: на MPC One один Target — около 10 % CPU-метра, даже без ключа.
+  Сузьте Low…High и проверьте CPU-метр с вашими инстансами.
 
 ## Лицензия
 
