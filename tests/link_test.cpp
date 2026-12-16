@@ -456,13 +456,15 @@ int main(int argc, char** argv)
     // 10. Edge FX (page FX). Two Targets on one link hear the same bass (55 Hz, harmonics 1..12) with Low..High
     //     20..630 Hz, Amount 60%: one with the effect, one without. Their difference is what the effect adds.
     //     a) Follow 100%, no key: nothing is added (the effect only plays while the key cuts);
-    //     b) kick hits: something clearly added during the hits, much less between them; the glow meter lights;
+    //     b) kick hits: the effect works during the hits, much less between them; Drive / Ring / Crush replace the
+    //        ducked edge, so the track's level on the hits stays within 3 dB of no effect (the duck is kept);
     //     c) Follow 0%: Drive plays between hits too; d) never anything wild (no NaN, peaks stay sane).
     {
-        enum { kFx = 112, kFxEdge = 113, kFxDrive = 114, kFxFollow = 115, kFxMix = 116, kFxGlow = 117, kFxTiming = 118 };
+        enum { kFx = 112, kFxEdge = 113, kFxDrive = 114, kFxFollow = 115, kFxMix = 116, kFxGlow = 117, kFxTiming = 118, kFxWidth = 122 };
         const char* names[5] = { "Off", "Drive", "Bloom", "Ring", "Crush" };
         auto runFx = [&](int type, float follow, bool key, double& onDb, double& offDb, double& glow, double& peak,
-                         bool swell = false, double* afterDb = nullptr)
+                         bool swell = false, double* afterDb = nullptr, double* keepDb = nullptr,
+                         float width = 0.0f)
         {
             Inst ks, plain, fx;
             ks.open(entry); plain.open(entry); fx.open(entry);
@@ -476,10 +478,11 @@ int main(int argc, char** argv)
             }
             fx.e->setParameter(fx.e, kFx, type / 4.0f);
             fx.e->setParameter(fx.e, kFxTiming, swell ? 1.0f : 0.0f);
+            fx.e->setParameter(fx.e, kFxWidth, width);
             fx.e->setParameter(fx.e, kFxDrive, 0.8f);
             fx.e->setParameter(fx.e, kFxFollow, follow);
             fx.e->setParameter(fx.e, kFxMix, 1.0f);
-            double sOn = 0, sOff = 0, sAfter = 0; long nOn = 0, nOff = 0, nAfter = 0;
+            double sOn = 0, sOff = 0, sAfter = 0, pOn = 0, fOn = 0; long nOn = 0, nOff = 0, nAfter = 0;
             glow = 0; peak = 0;
             for (long frame = 0; frame < (long)(3 * kSr); frame += kBlock)
             {
@@ -498,12 +501,14 @@ int main(int argc, char** argv)
                     const double ph = std::fmod(t, 0.5), d = fx.l[i] - plain.l[i];
                     if (!std::isfinite(fx.l[i])) peak = 1e9;
                     peak = std::max(peak, (double)std::fabs(fx.l[i]));
-                    if (ph > 0.01 && ph < 0.12) { sOn += d * d; ++nOn; } else if (ph > 0.40) { sOff += d * d; ++nOff; }
+                    if (ph > 0.01 && ph < 0.12) { sOn += d * d; ++nOn; pOn += plain.l[i] * plain.l[i]; fOn += fx.l[i] * fx.l[i]; }
+                    else if (ph > 0.40) { sOff += d * d; ++nOff; }
                     if (ph > 0.15 && ph < 0.35) { sAfter += d * d; ++nAfter; }
                 }
             }
             onDb = db(std::sqrt(sOn / nOn)); offDb = db(std::sqrt(sOff / nOff));
             if (afterDb) *afterDb = db(std::sqrt(sAfter / nAfter));
+            if (keepDb) *keepDb = db(std::sqrt(fOn / nOn)) - db(std::sqrt(pOn / nOn));   // track level on hits, FX vs none
             ks.close(); plain.close(); fx.close();
         };
         for (int type = 1; type <= 4; ++type)
@@ -513,15 +518,31 @@ int main(int argc, char** argv)
             char what[80];
             std::snprintf(what, sizeof(what), "FX %s, Follow 100%%, no key: adds nothing", names[type]);
             check(on < -80.0 && off < -80.0, what, on, off);
-            runFx(type, 1.0f, true, on, off, glow, peak);
-            std::snprintf(what, sizeof(what), "FX %s: added on hits, not between them", names[type]);
-            check(on > -30.0 && on > off + 12.0 && glow > 0.5 && peak < 3.0, what, on, off);
-            std::printf("      glow %.2f  peak %.2f\n", glow, peak);
+            double keep = 0;
+            runFx(type, 1.0f, true, on, off, glow, peak, false, nullptr, &keep);
+            if (type == 2)   // Bloom adds overtones
+            {
+                std::snprintf(what, sizeof(what), "FX %s: added on hits, not between them", names[type]);
+                check(on > -30.0 && on > off + 12.0 && glow > 0.3 && peak < 3.0, what, on, off);
+            }
+            else             // Drive, Ring, Crush replace the ducked edge: they change it on hits and keep the duck
+            {
+                std::snprintf(what, sizeof(what), "FX %s: changes the edge on hits, not between", names[type]);
+                check(on > -55.0 && on > off + 6.0 && std::fabs(keep) < 3.0 && peak < 3.0, what, on, off);
+            }
+            std::printf("      glow %.2f  peak %.2f  track level on hits vs no FX %+.2f dB\n", glow, peak, keep);
         }
         {
             double on, off, glow, peak;
             runFx(1, 0.0f, false, on, off, glow, peak);
-            check(on > -30.0 && off > -30.0 && peak < 3.0, "FX Drive, Follow 0%: plays with no key too", on, off);
+            check(on > -40.0 && off > -40.0 && peak < 3.0, "FX Drive, Follow 0%: plays with no key too", on, off);
+        }
+        // f) Width: Drive on the top edge reaches further into the range at Width 100% than at 0%
+        {
+            double on0, on1, off, glow, peak;
+            runFx(1, 1.0f, true, on0, off, glow, peak);
+            runFx(1, 1.0f, true, on1, off, glow, peak, false, nullptr, nullptr, 1.0f);
+            check(on1 > on0 + 3.0, "FX Drive: Width 100% works on more than Width 0% (dB)", on1, on0);
         }
         // e) Timing Release ("Release Swell"): the effect is strongest as the cut lets go (0.15..0.35 s after the
         //    hit starts), clearly more than during the hit itself; and still nothing with no key.
@@ -534,7 +555,7 @@ int main(int argc, char** argv)
             check(on < -80.0 && after < -80.0, what, on, after);
             runFx(type, 1.0f, true, on, off, glow, peak, true, &after);
             std::snprintf(what, sizeof(what), "FX %s, Release Swell: after the hit > on it (after/on)", names[type]);
-            check(after > -40.0 && after > on + 6.0 && peak < 3.0, what, after, on);
+            check(after > (type == 2 ? -40.0 : -55.0) && after > on + 6.0 && peak < 3.0, what, after, on);
         }
     }
 

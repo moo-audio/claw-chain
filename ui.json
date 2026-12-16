@@ -1196,16 +1196,20 @@
           }
         },
         {
-          "param": "Listen",
-          "widget": "switch",
+          "param": "Amount",
+          "widget": "knob",
           "visibleWhen": {
             "param": "Mode",
             "choice": "Target"
           }
         },
         {
-          "param": "Live view",
-          "widget": "switch"
+          "param": "Listen",
+          "widget": "switch",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         }
       ]
     },
@@ -1217,7 +1221,7 @@
           "image": "fx_off.png",
           "x": 33,
           "y": 60,
-          "w": 1214,
+          "w": 868,
           "h": 128,
           "visibleWhen": {
             "param": "FX",
@@ -1228,7 +1232,7 @@
           "image": "fx_drive.png",
           "x": 33,
           "y": 60,
-          "w": 1214,
+          "w": 868,
           "h": 128,
           "visibleWhen": {
             "param": "FX",
@@ -1239,7 +1243,7 @@
           "image": "fx_bloom.png",
           "x": 33,
           "y": 60,
-          "w": 1214,
+          "w": 868,
           "h": 128,
           "visibleWhen": {
             "param": "FX",
@@ -1250,7 +1254,7 @@
           "image": "fx_ring.png",
           "x": 33,
           "y": 60,
-          "w": 1214,
+          "w": 868,
           "h": 128,
           "visibleWhen": {
             "param": "FX",
@@ -1261,7 +1265,7 @@
           "image": "fx_crush.png",
           "x": 33,
           "y": 60,
-          "w": 1214,
+          "w": 868,
           "h": 128,
           "visibleWhen": {
             "param": "FX",
@@ -1287,6 +1291,59 @@
             "param": "Timing",
             "choice": "Release"
           }
+        },
+        {
+          "image": "fx_mask_lo.png",
+          "x": 933,
+          "y": 72,
+          "w": 298,
+          "h": 104,
+          "param": "Low",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "fx_mask_hi.png",
+          "x": 933,
+          "y": 72,
+          "w": 298,
+          "h": 104,
+          "param": "High",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "fx_icon_hi.png",
+          "x": 933,
+          "y": 96,
+          "w": 298,
+          "h": 44,
+          "param": "FX Icon Hi",
+          "frames": 65
+        },
+        {
+          "image": "fx_icon_lo.png",
+          "x": 933,
+          "y": 96,
+          "w": 298,
+          "h": 44,
+          "param": "FX Icon Lo",
+          "frames": 65
+        },
+        {
+          "image": "fx_icon_mid.png",
+          "x": 933,
+          "y": 96,
+          "w": 298,
+          "h": 44,
+          "param": "FX Icon Mid",
+          "frames": 65
         },
         {
           "image": "fx_cover.png",
@@ -1334,7 +1391,14 @@
             "choice": "Target"
           }
         },
-        "empty",
+        {
+          "param": "Width",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         {
           "param": "Drive",
           "widget": "knob",
@@ -1359,7 +1423,10 @@
             "choice": "Target"
           }
         },
-        "empty"
+        {
+          "param": "Live view",
+          "widget": "switch"
+        }
       ]
     }
   ]

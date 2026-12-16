@@ -324,13 +324,13 @@ def _row_panel(c, rect, title, title_colour=PINK):
 
 
 def _band_panel(c):
-    _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Band")
+    _row_panel(c, A.row_rect(3, 0, 3, pad=ROW_PAD), "Band")
 
 
 def _live_panel(c):
     x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
     c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
-    c.text("Draws meters, spectrum, cat", x + 12, y - 25, 17, MUTED)
+    c.text("Live view: meters, spectrum, cat", x + 12, y - 25, 17, MUTED)
 
 
 def spectrum_page(path):
@@ -360,7 +360,6 @@ def spectrum_page(path):
                                               (1000, "1k"), (2000, "2k"), (5000, "5k"), (10000, "10k"), (20000, "20k")])
     # the legend is drawn per mode (legend_target.png / legend_source.png), in the heading row
     _band_panel(c)
-    _live_panel(c)
     c.save(path)
 
 
@@ -368,10 +367,9 @@ COVER_Y = 460                               # Mode Key: the cover over the knob 
 
 
 def carve_cover(path):
-    """CARVE, Mode Key: over the Band row (a Key has no band): a note, and the panel round the Live view switch."""
+    """CARVE, Mode Key: over the Band row (a Key has no band): a note."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _live_panel(c)
     x = A.SLOT_X[0]
     c.text("KEY", x, 505, 22, PINK, "SemiBold")
     c.text("The spectrum shows this track's sound, as sent to its Link.", x, 541, 22, INK)
@@ -481,51 +479,85 @@ FX_DISPLAY = (13, 35, 1254, 265)          # the FX page display: rows 1-2 (its k
 FXD = (33, 60, 1214, 128)                   # the effect's description and sketch, inside the display
 FGX, FGY, FGW, FGH = 33, 222, 1214, 40      # the glow meter (follows FX Glow): 1214 x 40 x 4 x 32 = 6.2 MB
 FX_FRAMES = 32
+# The sketch (top right of the display): the ducked zone between Low and High, and the effect's icon on it.
+SKX, SKY_, SKW, SKH = 917, 60, 330, 128     # its panel, page coordinates
+PX, PY, PW, PH = SKX + 16, SKY_ + 12, SKW - 32, SKH - 24   # the plot: 298 x 104
+Z_TOP, Z_DUCK = 18, PH - 26                 # inside the plot: the level before the cut, the ducked level
+ICON_Y, ICON_H = Z_TOP + 6, 44              # the icon layer, inside the mint box
+ICON_POS = 16                               # icon positions across the plot (must match the plugin)
+MASK_FRAMES = 32
 FX_COVER_Y = 0
 FX_TEXT = {
     "off":   ("OFF", "No effect. Pick Drive, Bloom, Ring or Crush below.",
-              "Each one colours the edge of the ducked range, as hard as the key ducks it."),
+              "Each one colours the edge of the ducked range while the key ducks it."),
     "drive": ("DRIVE", "The edge grits and thickens on every hit.",
-              "A soft saturator on the edge band, harder the deeper the cut."),
+              "It replaces the ducked edge: Drive sets how hard, Mix how much."),
     "bloom": ("BLOOM", "What the key cuts away comes back as overtones.",
-              "The ducked sound is folded into harmonics above the inner edge: it changes colour, not just level."),
+              "Folded into harmonics above High and added: it changes colour, not just level."),
     "ring":  ("RING", "The edge rings like a bell on every hit.",
-              "Ring modulation at the edge frequency, gliding up as the cut deepens."),
+              "Ring modulation at the edge frequency, gliding up on each hit."),
     "crush": ("CRUSH", "The edge breaks into digital grit on every hit.",
-              "Fewer bits and a lower sample rate on the edge band, the deeper the cut."),
+              "Fewer bits and a lower sample rate on the ducked edge; Drive sets how coarse."),
 }
 
 
-def _fx_sketch(c, kind, x, y, w, h):
-    """A small picture of the spectrum: the ducked zone (mint) and what the effect adds at its edge (pink)."""
-    c.panel((x, y, w, h), radius=8, fill="ff050407", outline="30ffffff")
-    base = y + h - 14
-    zx0, zx1 = x + 18, x + w * 0.56
-    top = y + 22
-    c.polygon([(zx0, top), (zx1, top), (zx1, base), (zx0, base)], fill=A.with_alpha(CUT, 60))
-    c.line([(zx0, base - 20), (zx1, base - 20)], CUT, 2.5)                        # the ducked level
-    c.line([(zx0, top), (zx1, top)], A.with_alpha(CUT, 140), 1.5)                  # before
-    c.line([(zx1, top), (x + w - 14, top + 8)], DIM, 2.0)                         # the rest of the track
-    ex = zx1
+def _fx_glyph(c, kind, cx, cy):
+    """The effect's icon, about 44 x 36, centred at (cx, cy)."""
     if kind == "drive":
-        pts = [(ex - 34 + i * 6, top - 6 + (9 if i % 2 else -9)) for i in range(12)]
+        pts = [(cx - 22 + i * 4.4, cy + (10 if i % 2 else -10)) for i in range(11)]
         c.line(pts, PINK, 2.5, glow=3.0)
     elif kind == "bloom":
-        for k, hgt in enumerate((44, 30, 20, 13)):
-            hx = ex + 20 + k * 26
-            c.line([(hx, base), (hx, base - hgt - 20)], PINK, 3.0, glow=2.5)
-    elif kind == "crush":
-        pts, yy = [], top - 4
-        for i in range(9):
-            x0 = ex - 40 + i * 10
-            yy = top - 4 + (-10, 6, -4, 10, -8, 2, 8, -6, 4)[i]
-            pts += [(x0, yy), (x0 + 10, yy)]
-        c.line(pts, PINK, 2.5, glow=3.0)
+        for k, hgt in enumerate((34, 26, 19, 13)):
+            hx = cx - 15 + k * 10
+            c.line([(hx, cy + 17), (hx, cy + 17 - hgt)], PINK, 3.0, glow=2.5)
     elif kind == "ring":
-        for d, hgt in ((-26, 26), (26, 26), (-52, 14), (52, 14)):
-            c.line([(ex + d, base), (ex + d, base - hgt - 20)], PINK, 3.0, glow=2.5)
-    if kind != "off":
-        c.line([(ex, y + 10), (ex, base)], A.with_alpha(PINK, 200), 1.5)
+        for d, hgt in ((-6, 30), (6, 30), (-18, 18), (18, 18)):
+            c.line([(cx + d, cy + 16), (cx + d, cy + 16 - hgt)], PINK, 3.0, glow=2.5)
+    elif kind == "crush":
+        pts = []
+        for i in range(6):
+            x0 = cx - 21 + i * 7
+            yy = cy + (-11, 5, -5, 11, -8, 4)[i]
+            pts += [(x0, yy), (x0 + 7, yy)]
+        c.line(pts, PINK, 2.5, glow=3.0)
+
+
+def _sketch_base(c):
+    """The sketch panel and the zone drawn full width; the masks (Low / High) dim what lies outside the band."""
+    c.panel((SKX, SKY_, SKW, SKH), radius=8, fill="ff050407", outline="30ffffff")
+    c.polygon([(PX, PY + Z_TOP), (PX + PW, PY + Z_TOP), (PX + PW, PY + PH), (PX, PY + PH)], fill=A.with_alpha(CUT, 55))
+    c.line([(PX, PY + Z_TOP), (PX + PW, PY + Z_TOP)], A.with_alpha(CUT, 150), 1.5)   # before the cut
+    c.line([(PX, PY + Z_DUCK), (PX + PW, PY + Z_DUCK)], CUT, 2.5)                    # ducked
+
+
+def sketch_mask(path, low_side):
+    """Follows Low (low_side) or High: dims the sketch outside the band and marks the edge."""
+    frames = []
+    for k in range(MASK_FRAMES):
+        x = k / (MASK_FRAMES - 1) * PW
+        c = A.Canvas(PW, PH)
+        if low_side and x > 0.5:
+            c.rect((0, 0, x, PH), "f0050407")
+        if not low_side and x < PW - 0.5:
+            c.rect((x, 0, PW - x, PH), "f0050407")
+        hx = min(max(x, 1.5), PW - 1.5)
+        c.line([(hx, Z_TOP - 6), (hx, PH)], CUT, 2.0)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+def sketch_icons(path, where):
+    """Frame 0 empty; then for each effect (Drive, Bloom, Ring, Crush) ICON_POS positions across the plot. Three
+    layers ("hi", "lo", "mid") so Both can show two icons at once."""
+    frames = [A.Canvas(PW, ICON_H)]
+    for kind in ("drive", "bloom", "ring", "crush"):
+        for p in range(ICON_POS):
+            x = p / (ICON_POS - 1) * PW
+            cx = min(max(x, 24), PW - 24)        # the plugin puts it in the middle of the part it works on
+            c = A.Canvas(PW, ICON_H)
+            _fx_glyph(c, kind, cx, ICON_H / 2)
+            frames.append(c)
+    A.film_strip(frames, path)
 
 
 def fx_page(path):
@@ -534,29 +566,24 @@ def fx_page(path):
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _display(c, FX_DISPLAY, "Edge FX")
+    _sketch_base(c)
     c.text("GLOW", FGX, FGY - 30, 20, INK, "SemiBold")
     c.text("how strong the effect is right now", FGX + FGW, FGY - 28, 18, MUTED, "Regular", "ra")
     c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=6, fill="ff000000", outline="30ffffff")
-    _row_panel(c, A.row_rect(2, 0, 2, pad=ROW_PAD), "Effect")
-    x, y, w, h = A.row_rect(2, 3, 3, pad=ROW_PAD)
-    c.text("Edge: Inner / Both / Zone.", x + 6, y + 14, 19, MUTED)
-    c.text("Timing: on the hit, or as", x + 6, y + 44, 19, MUTED)
-    c.text("the cut lets go (swell).", x + 6, y + 70, 19, MUTED)
+    _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Effect")
     _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Amount")
-    x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
-    c.text("Follow 100%: only while", x + 6, y + 14, 19, MUTED)
-    c.text("the key cuts. 0%: always.", x + 6, y + 44, 19, MUTED)
+    _live_panel(c)
     c.save(path)
 
 
 def fx_desc(path, kind):
     x, y, w, h = FXD
+    w = SKX - 16 - x                            # the text only; the sketch is on the page and its own layers
     c = A.Canvas(w, h)
     title, line1, line2 = FX_TEXT[kind]
     c.text(title, 0, 4, 30, PINK if kind != "off" else MUTED, "SemiBold")
     c.text(line1, 0, 50, 24, INK)
     c.text(line2, 0, 88, 19, MUTED)
-    _fx_sketch(c, kind, w - 330, 0, 330, h)
     c.save(path)
 
 
@@ -588,6 +615,7 @@ def fx_cover(path):
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _display(c, FX_DISPLAY, "Edge FX")
+    _live_panel(c)
     x = A.SLOT_X[0]
     c.text("KEY", x + 10, 90, 22, PINK, "SemiBold")
     c.text("Edge FX colours the range a Target ducks.", x + 10, 128, 24, INK)
@@ -629,6 +657,10 @@ def main():
         fx_desc(os.path.join(OUT, "fx_%s.png" % kind), kind)
     fx_glow_strip(os.path.join(OUT, "fx_glow.png"))
     fx_swell_badge(os.path.join(OUT, "fx_swell.png"))
+    sketch_mask(os.path.join(OUT, "fx_mask_lo.png"), True)
+    sketch_mask(os.path.join(OUT, "fx_mask_hi.png"), False)
+    for where in ("hi", "lo", "mid"):
+        sketch_icons(os.path.join(OUT, "fx_icon_%s.png" % where), where)
     fx_cover(os.path.join(OUT, "fx_cover.png"))
     for name in sorted(os.listdir(OUT)):
         print("  assets/" + name)
