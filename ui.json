@@ -18,7 +18,7 @@
         {
           "image": "low_strip.png",
           "x": 362,
-          "y": 96,
+          "y": 84,
           "w": 568,
           "h": 64,
           "param": "Low",
@@ -31,7 +31,7 @@
         {
           "image": "high_strip.png",
           "x": 362,
-          "y": 96,
+          "y": 84,
           "w": 568,
           "h": 64,
           "param": "High",
@@ -44,9 +44,9 @@
         {
           "image": "env_attack.png",
           "x": 362,
-          "y": 252,
+          "y": 344,
           "w": 200,
-          "h": 160,
+          "h": 140,
           "param": "Attack",
           "frames": 32,
           "visibleWhen": {
@@ -57,9 +57,9 @@
         {
           "image": "env_release.png",
           "x": 598,
-          "y": 252,
+          "y": 344,
           "w": 332,
-          "h": 160,
+          "h": 140,
           "param": "Release",
           "frames": 32,
           "visibleWhen": {
@@ -70,9 +70,9 @@
         {
           "image": "env_threshold.png",
           "x": 362,
-          "y": 252,
+          "y": 344,
           "w": 568,
-          "h": 160,
+          "h": 140,
           "param": "Threshold",
           "frames": 32,
           "visibleWhen": {
@@ -178,8 +178,22 @@
           "param": "Link",
           "widget": "knob"
         },
-        "empty",
-        "empty",
+        {
+          "param": "Low",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "High",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         "empty",
         {
           "param": "Listen",
@@ -196,8 +210,22 @@
           "param": "Level",
           "widget": "fader"
         },
-        "empty",
-        "empty",
+        {
+          "param": "Attack",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Release",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         "empty"
       ]
     },

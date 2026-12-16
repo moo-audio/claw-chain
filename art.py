@@ -5,8 +5,8 @@
 
 The SDK is looked up in $MPC_SDK, ./sdk, ../mpc-plugin-builder-sdk and ../sdk/mpcsdk.
 
-Two touch pages. Q-Links belong to a page, not to a mode, so MAIN has Q-Links only in its Setup column (Mode, Link,
-Listen, Level: what both modes use) and CARVE has the Target's knobs around the live spectrum.
+Two touch pages. MAIN is the working page: Setup (Mode, Link, Listen, Level) and a monitor with Low / High under the
+band view and Attack / Release under the envelope graph. CARVE has every Target knob around the live spectrum.
 
 MAIN: the Setup column, and a monitor over the other three columns.
   page_main.png      background: Setup panel; Monitor panel with the band view, the envelope graph, KEY / CUT meters
@@ -64,9 +64,10 @@ CUT_A, CUT_B = "ffff9a3c", "ffff3b5c"       # cut meter (orange -> red)
 
 # MAIN geometry (page coordinates). The monitor spans columns 2..4; its right part is the meters and the cat.
 MON = A.span_rect(1, 3)                     # x 333, y 35, 938 x 579
-BX, BY, BW, BH = 362, 96, 568, 64           # band view: 568 x 64 x 4 x 64 frames = 9.3 MB
-# Envelope graph: attack | hold | release, and the threshold line (568 x 160 x 4 x 32 = 11.6 MB)
-EX, EY, EW, EH = 362, 252, 568, 160
+BX, BY, BW, BH = 362, 84, 568, 64           # band view: 568 x 64 x 4 x 64 frames = 9.3 MB; Low / High knobs under it
+# Envelope graph: attack | hold | release, and the threshold line (568 x 140 x 4 x 32 = 10.2 MB); Attack / Release
+# knobs under it (the last row of slots)
+EX, EY, EW, EH = 362, 344, 568, 140
 EAW, EHW = 200, 36                          # attack part, hold part; release takes the rest
 ERW = EW - EAW - EHW
 E_TOP, E_BOT = 30, EH - 8                   # curve from E_BOT (nothing) up to E_TOP (full)
@@ -117,8 +118,8 @@ def _freq_labels(c, x0, w, y, size, labels):
 
 
 def page(path):
-    """MAIN: the Setup column (the page's only Q-Links) and the monitor: band view and envelope graph (they show the
-    CARVE page's knobs), KEY / CUT meters and the cat."""
+    """MAIN: the Setup column and the monitor: the band view with Low / High under it, the envelope graph with Attack /
+    Release under it (copies of the CARVE page's knobs, Target only), KEY / CUT meters and the cat."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _column(c, 0, "Setup")
@@ -127,7 +128,7 @@ def page(path):
 
     # band view: a bright line with a soft fill on black; the masks dim what is outside Low..High
     c.text("BAND", BX, BY - 38, 22, INK, "SemiBold")
-    c.text("Low .. High", BX + BW, BY - 38, 20, MUTED, "Regular", "ra")
+    c.text("spectrum and fine-tuning: CARVE  >", BX + BW, BY - 36, 18, MUTED, "Regular", "ra")
     c.panel((BX - 2, BY - 2, BW + 4, BH + 4), radius=6, fill="ff000000", outline="30ffffff")
     for f in (100, 1000, 10000):
         gx = BX + fx(f)
@@ -150,10 +151,6 @@ def page(path):
               fill=A.with_alpha(PINK, 60))
     c.line([(EX + EAW, EY + E_TOP), (EX + EAW + EHW, EY + E_TOP)], PINK, 2.0, glow=2.0)
 
-    # where the knobs are
-    c.line([(352, 452), (948, 452)], "26ffffff", 1.0)
-    c.text("Set the cut on the CARVE page:", 362, 474, 22, INK)
-    c.text("Low, High, Amount, Max Cut, Threshold, Attack, Release.", 362, 510, 20, MUTED)
 
     # meters: captions and scales
     c.text("KEY", KX, KY - 30, 22, INK, "SemiBold")
