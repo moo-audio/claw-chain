@@ -26,7 +26,7 @@ CARVE: the Target's knobs in pairs (Q-Link groups are rows): Low | High, Amount 
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
   ruler_source.png, legend_*.png, carve_cover_*.png   static, per Mode
   spec_out.png       64 frames: a band's bar after the cut; 0-31 grey, 32-63 lit inside Low..High
-  spec_in.png        32 frames: inside the band, a red column up to the level before the cut (the cut zone)
+  spec_in.png        32 frames: inside the band, a translucent mint column up to the level before the cut (the cut zone)
   spec_key.png       32 frames: a band's key bar, teal to mint (Source mode)
   The spec_* strips are shared by all 32 band columns, each column following its own parameter ("Out n" ...).
 Each strip is kept under ~12 MB decoded (w x h x 4 x frames), the SDK's limit for MPC memory.
@@ -62,7 +62,8 @@ INK = "fff3eef2"
 MUTED = "ffa89fae"
 BAND_A, BAND_B = "ffffb347", "ffff5c93"     # band gradient (amber -> pink)
 KEY_A, KEY_B = "ff5cf0b4", "ffffe066"       # key meter (mint -> yellow)
-CUT_A, CUT_B = "ffff9a3c", "ffff3b5c"       # cut meter (orange -> red)
+CUT_A, CUT_B = "ff168f80", "ff8dffd8"       # cut meter: the key's colours, deep teal -> bright mint (red only for errors)
+ERR = "ffff3b5c"                            # Link Busy
 
 # MAIN geometry (page coordinates). The monitor spans columns 2..4; its right part is the meters and the cat.
 MON = A.span_rect(1, 3)                     # x 333, y 35, 938 x 579
@@ -258,7 +259,7 @@ def meter_strip(path, w, h, col_a, col_b):
 
 def status_strip(path):
     """The status, in the heading row of the display column: a coloured dot and the state."""
-    states = [("NO KEY", "ff8a8094"), ("LINKED", KEY_A), ("SENDING", PINK), ("LINK BUSY", CUT_B)]
+    states = [("NO KEY", "ff8a8094"), ("LINKED", KEY_A), ("SENDING", PINK), ("LINK BUSY", ERR)]
     frames = []
     for title, col in states:
         c = A.Canvas(TW, TH)
@@ -314,7 +315,7 @@ NB, LEVELS = 32, 32                         # bands, level steps (must match the
 BAR_W = 18                                  # each band picture is 18 px wide at x = GX + round(b * GW / NB)
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
 DIM = "ff5a5262"                            # target after ducking, outside the band
-CUT = "ffff2d55"                            # the part of the band the key cuts away
+CUT = "ff5cf0b4"                            # the part of the band the key cuts away: the key's mint
 KEYC = "ff5cf0b4"                           # key
 
 
@@ -402,13 +403,13 @@ LEG_X, LEG_Y, LEG_W, LEG_H = GX, 500, GW, 32   # legend under the analyzer
 
 
 def legend_target(path):
-    """Legend for a Target: what the bars and the red zone mean."""
+    """Legend for a Target: what the bars and the mint zone mean."""
     c = A.Canvas(LEG_W, LEG_H)
     c.gradient(LIT_B, LIT_A, rect=(0, 8, 22, 16))
     c.text("After the cut", 30, 6, 18, INK)
     c.rect((176, 8, 22, 16), DIM)
     c.text("Outside the band", 206, 6, 18, INK)
-    c.rect((382, 8, 22, 16), A.with_alpha(CUT, 150))
+    c.rect((382, 8, 22, 16), A.with_alpha(CUT, 105))
     c.line([(382, 9), (404, 9)], CUT, 3.0)
     c.text("Cut by the key", 412, 6, 18, INK)
     c.save(path)
@@ -448,14 +449,14 @@ def bar_strip(path):
 
 
 def ghost_strip(path):
-    """Inside the band, the level BEFORE ducking: a red column with a bright cap. The bar (level after ducking) is
-    drawn over it, so the red part left visible is exactly what the key cut away."""
+    """Inside the band, the level BEFORE ducking: a translucent mint column (the key's colour) with a bright cap. The bar (level after ducking) is
+    drawn over it, so the mint part left visible is exactly what the key cut away."""
     frames = []
     for i in range(LEVELS):
         c = A.Canvas(BAR_W, GH)
         if i > 0:
             top = level_y(i)
-            c.rect((3, top, BAR_W - 6, GH - top), A.with_alpha(CUT, 170))
+            c.rect((3, top, BAR_W - 6, GH - top), A.with_alpha(CUT, 105))
             c.line([(3, top + 1), (BAR_W - 3, top + 1)], CUT, 3.0, glow=3.0)
         frames.append(c)
     A.film_strip(frames, path)
