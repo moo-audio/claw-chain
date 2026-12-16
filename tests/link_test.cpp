@@ -544,6 +544,23 @@ int main(int argc, char** argv)
             runFx(1, 1.0f, true, on1, off, glow, peak, false, nullptr, nullptr, 1.0f);
             check(on1 > on0 + 3.0, "FX Drive: Width 100% works on more than Width 0% (dB)", on1, on0);
         }
+        // h) the cat at rest: with no key it shows the three rest pictures (frames 0..2) in turn, every few seconds
+        {
+            Inst t; t.open(entry);
+            int seen[3] = { 0, 0, 0 }, other = 0;
+            for (long frame = 0; frame < (long)(14 * kSr); frame += kBlock)
+            {
+                for (int i = 0; i < kBlock; ++i) t.l[i] = t.r[i] = (float)(0.2 * std::sin(2 * kPi * 80 * (frame + i) / kSr));
+                t.run();
+                const int f = (int)std::lround(t.e->getParameter(t.e, 111) * 31);
+                if (f <= 2) seen[f] = 1; else ++other;
+            }
+            const bool ok = seen[0] && seen[1] && seen[2] && other == 0;
+            std::printf("%s  %-58s %d %d %d, other frames %d\n", ok ? "PASS" : "FAIL", "Cat at rest: three pictures in turn",
+                        seen[0], seen[1], seen[2], other);
+            if (!ok) ++fails;
+            t.close();
+        }
         // g) the FX page sketch: with Drive on the top edge of 20..630 Hz exactly one icon is drawn, inside the zone,
         //    near High; it is a Drive frame; on hits it shakes (its frame changes between updates), between hits not.
         {

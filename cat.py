@@ -4,7 +4,8 @@ The drawings are in art-src/cat (white background). This file cuts them out and 
 main page shows; art.py calls it. Frames follow the read-only parameter Cat (id "duck", 0..31), which the plugin sets from
 the gain reduction relative to Max Cut, so the cat moves with the signal and with Attack / Release.
 
-Target (punch):  0-15 idle and winding up (cut 0..half of Max Cut); 16-23 attack and 24-31 attack (max), each
+Target (punch):  0-2 idle, three pictures the plugin rotates (each time the cat comes back to rest, and every few
+                 seconds of rest); 3-15 winding up (cut up to half of Max Cut); 16-23 attack and 24-31 attack (max), each
                  over the upper half of the cut: the plugin alternates the two on strong hits.
                  Inside each pose the cat leans by degrees; when the paw lands the speaker jolts, its cone dents and
                  sound waves fly off it, stronger the deeper the cut.
@@ -18,7 +19,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "art-src", "cat")
-POSES = ["cat_idle", "cat_starting_attack", "cat_starting_attack_max", "cat_attack", "cat_attack_max"]
+POSES = ["cat_idle", "cat_starting_attack", "cat_starting_attack_max", "cat_attack", "cat_attack_max",
+         "cat_idle_2", "cat_idle_3"]
 WAVE = (255, 92, 147)
 
 
@@ -179,13 +181,16 @@ class Stage:
     # ---- frames ------------------------------------------------------------------------------------------------
     def punch(self, i, n=32):
         """Target, frame i of 32. The plugin picks the frame (see the Cat parameter in the plugin):
-             0..15  the cut from 0 to half of Max Cut: idle, winding up, winding up more
+             0..2   idle: three pictures (cat_idle, cat_idle_2, cat_idle_3), the plugin rotates them
+             3..15  the cut from 7% to half of Max Cut: winding up, winding up more
             16..23  attack, the cut from half to all of Max Cut
             24..31  attack (max), the same depths: strong hits take turns between the two"""
         img = Image.new("RGBA", (self.w * self.ss, self.h * self.ss), (0, 0, 0, 0))
         hit = 0.0
-        if i < 16:
-            t = i / 15 * 0.5
+        if i < 3:
+            pose, lean = (0, 5, 6)[i], 0.0
+        elif i < 16:
+            t = 0.07 + (i - 3) / 12 * (0.5 - 0.07)
             ranges = [(0.0, 0.07), (0.07, 0.30), (0.30, 0.5001)]
             pose = next(k for k, (a, b) in enumerate(ranges) if a <= t < b)
             a, b = ranges[pose]

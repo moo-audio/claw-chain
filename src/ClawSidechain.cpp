@@ -148,6 +148,7 @@ constexpr int   kFxIconFrames = 1 + 4 * 3 * 5;   // none, then 4 effects x 3 bri
 constexpr float kShapeFloor  = 0.7f;     // every band inside Low..High gets at least 70% of the cut (more as Amount rises)
 constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
+constexpr double kCatIdleSeconds = 4.0;   // at rest, the cat changes its picture this often
 // Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
 // move the column only part of the way; bigger rises show at once, bigger falls go at most kSpecDropDb per update,
 // so a column is gone ~0.2 s after its sound stops: smooth, but no false tail.
@@ -880,8 +881,8 @@ private:
         if (getInt(kMeters) == 1 && analyzer_.ready() && specStage_ == 0) specStage_ = 1;   // start a spectrum update
     }
 
-    // The cat's frame (see cat.py). Source: the key level, 0..31. Target: d = cut / Max Cut. Below half, frames
-    // 0..15 (idle, winding up). From half up the cat punches, at 8 depths, and strong hits take turns between the
+    // The cat's frame (see cat.py). Source: the key level, 0..31. Target: d = cut / Max Cut. Below 7% the cat rests
+    // (frames 0..2, three pictures in turn); below half it winds up (3..15). From half up the cat punches, at 8 depths, and strong hits take turns between the
     // two punch pictures: 16..23 attack, 24..31 attack (max). A hit is new once the cut has fallen below 45% since
     // the last one, so one long hit keeps its picture.
     int duckFrame(float keyDb, float gr)
@@ -890,10 +891,24 @@ private:
             return (int)std::lround(mpc::clamp((keyDb - kMeterFloorDb) / -kMeterFloorDb, 0.0f, 1.0f) * (float)(kDuckFrames - 1));
         const float maxCut = std::fmin(amountToCutDb(get(kAmount) * 0.01f), kMeterMaxCutDb);
         const float d = maxCut > 0.1f ? mpc::clamp(gr / maxCut, 0.0f, 1.0f) : 0.0f;
+        if (d < 0.07f)
+        {
+            // at rest: three pictures (frames 0..2). The next one each time the cat comes back, and every few
+            // seconds while nothing happens.
+            duckArmed_ = true;
+            if (!duckResting_ || ++duckRestCount_ >= (int)(kCatIdleSeconds * kMeterRate))
+            {
+                duckIdle_ = (duckIdle_ + 1) % 3;
+                duckRestCount_ = 0;
+            }
+            duckResting_ = true;
+            return duckIdle_;
+        }
+        duckResting_ = false;
         if (d < 0.5f)
         {
             if (d < 0.45f) duckArmed_ = true;
-            return (int)std::lround(d / 0.5f * 15.0f);
+            return 3 + (int)std::lround((d - 0.07f) / (0.5f - 0.07f) * 12.0f);   // winding up
         }
         if (duckArmed_) { duckMax_ = !duckMax_; duckArmed_ = false; }
         return (duckMax_ ? 24 : 16) + (int)std::lround((d - 0.5f) / 0.5f * 7.0f);
@@ -1058,6 +1073,8 @@ private:
     int specStage_ = 0;
     bool notifyKnobsPending_ = false;
     bool duckArmed_ = true, duckMax_ = true;     // the cat: ready for a new hit; the last hit's picture was max
+    bool duckResting_ = true;                    // the cat is at rest (frames 0..2) ...
+    int duckIdle_ = 0, duckRestCount_ = 0;       // ... showing this rest picture, for this many updates
     float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};
     float showKey_[kSpecBands], showIn_[kSpecBands], showOut_[kSpecBands];   // after ballistics (see glide)
     float showCut_[kSpecBands] = {};          // the drawn cut zone, dB
