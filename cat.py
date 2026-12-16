@@ -21,18 +21,37 @@ POSES = ["cat_idle", "cat_starting_attack", "cat_starting_attack_max", "cat_atta
 WAVE = (255, 92, 147)
 
 
-def cut_out(img, light=226):
-    """White background -> transparent. Only white that touches the border goes, so the cream belly stays; the
-    edge is pulled in a little so no white fringe shows on the dark panel."""
+def cut_out(img, light=226, pocket_top=0.30):
+    """White background -> transparent. White that touches the border goes; so do closed pockets of background
+    white in the top `pocket_top` of the picture (between the headphone band and the head), if they are big enough
+    to be background and not a highlight. Lower down nothing closed is touched, so the belly, teeth, claws and eyes
+    stay. The edge is pulled in a little so no white fringe shows on the dark panel."""
     img = img.convert("RGB")
     w, h = img.size
     r, g, b = img.split()
     lo = ImageChops.darker(ImageChops.darker(r, g), b)                    # min channel: high only for near-white
-    cand = lo.point(lambda v: 255 if v >= light else 0)
+    hi = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    cand = ImageChops.multiply(lo.point(lambda v: 255 if v >= light else 0),
+                               ImageChops.subtract(hi, lo).point(lambda v: 255 if v < 20 else 0))   # white, not cream
     framed = Image.new("L", (w + 2, h + 2), 255)
     framed.paste(cand, (1, 1))
     ImageDraw.floodfill(framed, (0, 0), 128)
     bg = framed.crop((1, 1, w + 1, h + 1)).point(lambda v: 255 if v == 128 else 0)
+    if pocket_top > 0:
+        # closed white left over in the top part; an opening (erode, dilate) drops thin lines and small highlights
+        top = int(h * pocket_top)
+        left = framed.crop((1, 1, w + 1, top + 1)).point(lambda v: 255 if v == 255 else 0)
+        core = left.filter(ImageFilter.MinFilter(5))
+        if core.getbbox():
+            grown = core.filter(ImageFilter.MaxFilter(7))                  # back to size
+            pockets = ImageChops.multiply(grown, left)                     # only the white inside it
+            # and the pale antialiased rim around each pocket (light grey, not coloured), so no white hairline stays
+            pale = ImageChops.multiply(lo.crop((0, 0, w, top)).point(lambda v: 255 if v >= 165 else 0),
+                                       ImageChops.subtract(hi, lo).crop((0, 0, w, top)).point(lambda v: 255 if v < 30 else 0))
+            rim = ImageChops.multiply(pockets.filter(ImageFilter.MaxFilter(5)), pale)
+            full = Image.new("L", (w, h), 0)
+            full.paste(ImageChops.lighter(pockets, rim), (0, 0))
+            bg = ImageChops.lighter(bg, full)
     alpha = ImageChops.invert(bg).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
     out = img.convert("RGBA")
     out.putalpha(alpha)
