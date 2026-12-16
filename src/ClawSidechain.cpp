@@ -74,8 +74,8 @@ namespace {
 // ---------------------------------------------------------------------------
 enum ParamIndex
 {
-    kOutput = 0,   // dB, "Level": Target: its output level. Source: the level its key goes into the Link at (the
-                   // track itself passes as is). Harmless parameter 0 either way.
+    kOutput = 0,   // dB, "Level": Target: its output level. Key: no effect (hidden there): the key goes into the Link
+                   // at its own level, and each Target's Threshold sets how sensitive it is. Harmless parameter 0.
     kAmount,       // %, how deep a loud key cuts: 20% ~4 dB, 50% ~12 dB, 75% ~24 dB, 100% the band gone
     kMaxCut,       // unused (was Max Cut; Amount sets the depth now). Kept: projects store parameters by index
     kThreshold,    // dB, key level (inside Low..High) where the cut starts; full depth 18 dB above
@@ -376,15 +376,15 @@ private:
                 own = L.owner.compare_exchange_strong(owner, this, std::memory_order_acq_rel);
         }
 
-        // A Source passes its track through untouched. Level (the output ramp) sets how loud the key goes into the
-        // Link; the KEY meter and the spectrum show the key as sent.
+        // A Key passes its track through untouched and sends it to the Link at its own level (Level does nothing on a
+        // Key: each Target's Threshold sets how sensitive it is). The KEY meter and the spectrum show the key as sent.
         float peak = 0.0f;
         uint32_t w = own ? L.writePos.load(std::memory_order_relaxed) : 0u;
         for (int i = 0; i < n; ++i)
         {
             const float l = inL[i], r = inR[i];
-            outGain_ += outStep;
-            const float m = 0.5f * (l + r) * outGain_;
+            outGain_ += outStep;   // kept ramping, so switching to Target starts from the right Level
+            const float m = 0.5f * (l + r);
             if (own) L.ring[(w + (uint32_t)i) & kRingMask] = m;
             ringIn_[(ringPos_ + (uint32_t)i) & kSpecMask] = m;
             peak = std::fmax(peak, std::fabs(m));

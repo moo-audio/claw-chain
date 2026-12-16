@@ -5,7 +5,7 @@
 
 The SDK is looked up in $MPC_SDK, ./sdk, ../mpc-plugin-builder-sdk and ../sdk/mpcsdk.
 
-Two touch pages. MAIN is the working page: Setup (Mode, Link, Listen, Level) and a monitor with Low / High under the
+Two touch pages. MAIN is the working page: Setup (Mode, Amount, Link, Level) and a monitor with Low / High under the
 band view and Attack / Release under the envelope graph. CARVE has every Target knob around the live spectrum.
 
 MAIN: the Setup column, and a monitor over the other three columns.
@@ -273,7 +273,7 @@ def cat_strips(punch_path, groove_path, frames=32):
 
 
 def source_cover(path):
-    """MAIN, Mode Source: drawn over the monitor. A Source needs only the Setup column (Mode, Link, Level), so the rest
+    """MAIN, Mode Source: drawn over the monitor. A Key needs only the Setup column (Mode, Link), so the rest
     is the cat big in the middle and a footer with the KEY meter (the key as sent) and a note."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
@@ -287,7 +287,7 @@ def source_cover(path):
     c.panel((SKX - 2, SKY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.text("This track is the key; it plays unchanged.", 700, 500, 22, INK)
     c.text("Targets on the same Link make room for it.", 700, 534, 20, MUTED)
-    c.text("Level: how hard it pushes them.", 700, 564, 20, MUTED)
+    c.text("How hard: Threshold on each Target.", 700, 564, 20, MUTED)
     c.image().crop((QX, QY, QX + QW, QY + QH)).save(path, optimize=True)
 
 

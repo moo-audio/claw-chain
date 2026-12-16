@@ -362,8 +362,8 @@ int main(int argc, char** argv)
         s8.close(); t8.close();
     }
 
-    // 9. Level on a Source: the level its key goes into the Link at. The Source's own track stays as it is;
-    //    Level -24 dB cuts the Target much less than Level 0 dB.
+    // 9. Level on a Key does nothing: its track passes as it is and the key goes into the Link at its own level, so
+    //    Level -24 dB on the Key cuts the Target exactly as much as Level 0 dB (Threshold on the Target sets that).
     {
         Inst s9, t9; s9.open(entry); t9.open(entry);
         s9.e->setParameter(s9.e, kMode, 1.0f);
@@ -393,7 +393,7 @@ int main(int argc, char** argv)
         if (maxErr >= 1e-6) ++fails;
         const Result low = runPair(s9, t9, 100.0, false);
         const double cutFull = db(full.rmsKeyOff) - db(full.rmsKeyOn), cutLow = db(low.rmsKeyOff) - db(low.rmsKeyOn);
-        check(cutFull > 6.0 && cutLow < cutFull - 3.0, "Source Level -24 dB pushes the Target less (cut, dB)", cutFull, cutLow);
+        check(cutFull > 6.0 && std::fabs(cutLow - cutFull) < 0.1, "Key Level -24 dB changes nothing (cut, dB)", cutFull, cutLow);
         s9.close(); t9.close();
     }
 

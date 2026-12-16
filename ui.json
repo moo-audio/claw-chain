@@ -202,7 +202,11 @@
         "empty",
         {
           "param": "Level",
-          "widget": "fader"
+          "widget": "fader",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "param": "Attack",
