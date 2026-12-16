@@ -157,15 +157,6 @@
           }
         },
         {
-          "image": "mode_icons.png",
-          "x": 345,
-          "y": 3,
-          "w": 52,
-          "h": 30,
-          "param": "Mode",
-          "frames": 2
-        },
-        {
           "image": "status_strip.png",
           "x": 1132,
           "y": 2,
