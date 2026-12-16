@@ -106,11 +106,13 @@ enum ParamIndex
     kFxMix,        // %, how much of it you hear (Drive / Crush / Ring: dry/wet of the edge; Bloom: overtone level)
     kFxGlow,       // meter: 0..31, how strong the effect is right now (read-only)
     kFxTiming,     // Hit (the effect swells with the cut) / Release (it swells as the cut lets go: "Release Swell")
-    // Where the FX page sketch draws the effect's icon (read-only): 0 hidden, else 1 + (FX - 1) x kFxIconPos + position
-    // of the edge (High, Low) or of the middle of Low..High on the sketch's log axis.
+    // Unused since the sketch draws its icon per position (kFxIcon0); kept, projects store parameters by index.
     kFxIconHi, kFxIconLo, kFxIconMid,
     kFxWidth,      // %, how wide an edge is: 0 one band (5/6 octave) at the edge, 100 all of Low..High from it
-    kNumParams
+    // The FX page sketch: one icon picture per position across it (read-only). 0 = no icon there, else
+    // 1 + ((FX - 1) x 3 + brightness (Mix)) x 5 + shake (0 still, 1 / 2 a little right / left, 3 / 4 a lot).
+    kFxIcon0,
+    kNumParams = kFxIcon0 + 24
 };
 
 enum Mode   { kModeTarget = 0, kModeKey = 1 };   // "Key" was called "Source" (same index, projects keep it)
@@ -141,8 +143,8 @@ static float amountToCutDb(float amount)
 constexpr float kFxFullCutDb = 12.0f;    // Edge FX: a cut this deep (or deeper) drives the effect fully
 constexpr float kFxMidHz     = 632.0f;   // the middle of the spectrum (log): the "inner" edge is the one nearer to it
 constexpr int   kFxGlowSteps = 32;
-constexpr int   kFxIconPos = 16;           // positions of the icon across the FX page sketch
-constexpr int   kFxIconFrames = 1 + 4 * kFxIconPos;
+constexpr int   kFxIconPos = 24;           // icon positions across the FX page sketch (= the kFxIcon params)
+constexpr int   kFxIconFrames = 1 + 4 * 3 * 5;   // none, then 4 effects x 3 brightnesses x 5 shakes
 constexpr float kShapeFloor  = 0.7f;     // every band inside Low..High gets at least 70% of the cut (more as Amount rises)
 constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
@@ -240,6 +242,13 @@ public:
         addParam(intParam("fxicolo",  "FX Icon Lo",  0, kFxIconFrames - 1, 0));
         addParam(intParam("fxicomid", "FX Icon Mid", 0, kFxIconFrames - 1, 0));
         addParam(floatParam("fxwidth",  "Width",  0.0f, 100.0f, 0.0f, "", 0));
+        for (int k = 0; k < kFxIconPos; ++k)
+        {
+            char id[16], name[16];
+            std::snprintf(id, sizeof(id), "fxico%d", k + 1);
+            std::snprintf(name, sizeof(name), "FX Icon %d", k + 1);
+            addParam(intParam(id, name, 0, kFxIconFrames - 1, 0));
+        }
         if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
@@ -729,34 +738,47 @@ private:
         }
     }
 
-    // The FX page sketch: which icon (FX) goes where (Edge, and Low / High as set).
-    void publishFxIcons()
+    // The FX page sketch: which icon (FX) goes where (Edge, Width, and Low / High as set), how bright (Mix), and how
+    // hard it shakes (how much of the effect is heard right now; still with Live view Off).
+    void publishFxIcons(float glowNow)
     {
-        int hiF = 0, loF = 0, midF = 0;
+        int at[2] = { -1, -1 };
         const int type = getInt(kFx);
+        int frame = 0;
         if (type != kFxOff && getInt(kMode) == kModeTarget)
         {
             auto pos = [](float hz) {
                 const float n = std::log(mpc::clamp(hz, 20.0f, 20000.0f) / 20.0f) / std::log(1000.0f);
-                return 1 + (int)std::lround(n * (kFxIconPos - 1));
+                return (int)std::lround(n * (kFxIconPos - 1));
             };
-            const int base = (type - 1) * kFxIconPos;
             const float lo = get(kLow), hi = get(kHigh);
             const int edge = getInt(kFxEdge);
-            // the icon sits in the middle of the part the effect works on: one band (5/6 octave) at the edge, wider
-            // with Width (Both: each edge up to the middle of Low..High)
+            // in the middle of the part the effect works on: one band (5/6 octave) at the edge, wider with Width
+            // (Both: each edge up to the middle of Low..High)
             const float span = std::log(hi / lo), band = std::log(2.0f) * 5.0f / 6.0f;
             const float w = std::fmin(std::fmax(band, get(kFxWidth) * 0.01f * span * (edge == kEdgeBoth ? 0.5f : 1.0f)), span);
-            if (edge == kEdgeZone || type == kFxBloom) midF = base + pos(std::sqrt(lo * hi));
+            if (edge == kEdgeZone || type == kFxBloom) at[0] = pos(std::sqrt(lo * hi));
             else
             {
-                hiF = base + pos(hi * std::exp(-0.5f * w));
-                if (edge == kEdgeBoth) loF = base + pos(lo * std::exp(0.5f * w));
+                at[0] = pos(hi * std::exp(-0.5f * w));
+                if (edge == kEdgeBoth) at[1] = pos(lo * std::exp(0.5f * w));
             }
+            const float mix = get(kFxMix) * 0.01f;
+            const int bright = mix < 0.34f ? 0 : mix < 0.67f ? 1 : 2;
+            int shake = 0;
+            if (getInt(kMeters) == 1 && glowNow >= 0.25f)
+            {
+                fxShakeFlip_ = !fxShakeFlip_;
+                shake = (glowNow < 0.45f ? 1 : 3) + (fxShakeFlip_ ? 0 : 1);
+            }
+            frame = 1 + ((type - 1) * 3 + bright) * 5 + shake;
         }
-        // these follow the knobs, not the audio: told to the host even with Live view Off
-        for (const auto& pv : { std::pair<int, int>{ kFxIconHi, hiF }, { kFxIconLo, loF }, { kFxIconMid, midF } })
-            if (getInt(pv.first) != pv.second) { set(pv.first, (float)pv.second); notifyHostParameterChanged(pv.first); }
+        // these follow the knobs too, not only the audio: told to the host even with Live view Off
+        for (int k = 0; k < kFxIconPos; ++k)
+        {
+            const int v = (k == at[0] || k == at[1]) ? frame : 0;
+            if (getInt(kFxIcon0 + k) != v) { set(kFxIcon0 + k, (float)v); notifyHostParameterChanged(kFxIcon0 + k); }
+        }
     }
 
     void fxReset()
@@ -851,9 +873,10 @@ private:
         publish(kReduction, gr, 1.0f / 48.0f);
         publish(kStatus, (float)status, 0.01f);
         publishStep(kDuck, duckFrame(keyDb, gr));
-        publishStep(kFxGlow, (int)std::lround(mpc::clamp(fxGlowMax_, 0.0f, 1.0f) * (kFxGlowSteps - 1)));
+        const float glowNow = mpc::clamp(fxGlowMax_, 0.0f, 1.0f);
+        publishStep(kFxGlow, (int)std::lround(glowNow * (kFxGlowSteps - 1)));
         fxGlowMax_ = 0.0f;
-        publishFxIcons();
+        publishFxIcons(glowNow);
         if (getInt(kMeters) == 1 && analyzer_.ready() && specStage_ == 0) specStage_ = 1;   // start a spectrum update
     }
 
@@ -1044,6 +1067,7 @@ private:
     float fxHoldCount_[2] = {}, fxHold_[2][2] = {};   // Crush: samples left to hold, the held values
     Biquad fxHp_[2][2];
     float fxBloomHz_ = -1.0f, fxGlowMax_ = 0.0f;
+    bool fxShakeFlip_ = false;                 // the sketch's icon: which way it shakes this update
 
     int meterInterval_ = 2940, meterCount_ = 0;
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;

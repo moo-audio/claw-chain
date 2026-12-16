@@ -544,6 +544,48 @@ int main(int argc, char** argv)
             runFx(1, 1.0f, true, on1, off, glow, peak, false, nullptr, nullptr, 1.0f);
             check(on1 > on0 + 3.0, "FX Drive: Width 100% works on more than Width 0% (dB)", on1, on0);
         }
+        // g) the FX page sketch: with Drive on the top edge of 20..630 Hz exactly one icon is drawn, inside the zone,
+        //    near High; it is a Drive frame; on hits it shakes (its frame changes between updates), between hits not.
+        {
+            enum { kFxIcon0 = 123 };
+            Inst ks, t; ks.open(entry); t.open(entry);
+            ks.e->setParameter(ks.e, kMode, 1.0f);
+            ks.e->setParameter(ks.e, kLink, 3.0f / 7.0f); t.e->setParameter(t.e, kLink, 3.0f / 7.0f);
+            t.e->setParameter(t.e, kAmount, 0.6f);
+            t.e->setParameter(t.e, kFx, 0.25f);
+            t.e->setParameter(t.e, kFxDrive, 0.8f);
+            t.e->setParameter(t.e, kFxMix, 1.0f);
+            int shown = 0, where = -1, frameMin = 99, frameMax = -1, changesOn = 0, changesOff = 0, last = -1;
+            for (long frame = 0; frame < (long)(3 * kSr); frame += kBlock)
+            {
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    const double tt = (frame + i) / kSr, ph = std::fmod(tt, 0.5);
+                    ks.l[i] = ks.r[i] = ph < 0.12 ? (float)(0.8 * std::exp(-ph * 10) * std::sin(2 * kPi * 60 * tt)) : 0.0f;
+                    double v = 0; for (int h = 1; h <= 12; ++h) v += std::sin(2 * kPi * 55 * h * tt) / h;
+                    t.l[i] = t.r[i] = (float)(0.25 * v);
+                }
+                ks.run(); t.run();
+                if (frame < (long)kSr) continue;
+                int n = 0, f = 0;
+                for (int k = 0; k < 24; ++k)
+                {
+                    const int fr = (int)std::lround(t.e->getParameter(t.e, kFxIcon0 + k) * 60);
+                    if (fr) { ++n; where = k; f = fr; }
+                }
+                shown = std::max(shown, n);
+                if (f) { frameMin = std::min(frameMin, f); frameMax = std::max(frameMax, f); }
+                const double ph = std::fmod(frame / kSr, 0.5);
+                if (last >= 0 && f != last) { if (ph < 0.12) ++changesOn; else if (ph > 0.40 && (f - 1) % 5 != 0) ++changesOff; }   // stopping is fine
+                last = f;
+            }
+            // High 630 Hz, one band (5/6 octave) under it: ~470 Hz -> position round(0.457 x 23) = 11
+            const bool ok = shown == 1 && where == 11 && frameMin >= 1 && frameMax <= 15 && changesOn > 5 && changesOff == 0;
+            std::printf("%s  %-58s pos %d, frames %d..%d, shakes on hits %d, between %d\n", ok ? "PASS" : "FAIL",
+                        "FX sketch: one Drive icon near High, shakes on hits", where, frameMin, frameMax, changesOn, changesOff);
+            if (!ok) ++fails;
+            ks.close(); t.close();
+        }
         // e) Timing Release ("Release Swell"): the effect is strongest as the cut lets go (0.15..0.35 s after the
         //    hit starts), clearly more than during the hit itself; and still nothing with no key.
         for (int type = 1; type <= 4; ++type)

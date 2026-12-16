@@ -476,16 +476,20 @@ def key_strip_bands(path):
 
 # ---- FX page ---------------------------------------------------------------------------------------------------
 FX_DISPLAY = (13, 35, 1254, 265)          # the FX page display: rows 1-2 (its knobs are rows 3-4)
-FXD = (33, 60, 1214, 128)                   # the effect's description and sketch, inside the display
-FGX, FGY, FGW, FGH = 33, 222, 1214, 40      # the glow meter (follows FX Glow): 1214 x 40 x 4 x 32 = 6.2 MB
+FXD = (33, 60, 727, 140)                    # the effect's name and description, left of the sketch
+FGX, FGY, FGW, FGH = 33, 248, 440, 18       # the small strength bar (follows FX Glow)
 FX_FRAMES = 32
-# The sketch (top right of the display): the ducked zone between Low and High, and the effect's icon on it.
-SKX, SKY_, SKW, SKH = 917, 60, 330, 128     # its panel, page coordinates
-PX, PY, PW, PH = SKX + 16, SKY_ + 12, SKW - 32, SKH - 24   # the plot: 298 x 104
-Z_TOP, Z_DUCK = 18, PH - 26                 # inside the plot: the level before the cut, the ducked level
-ICON_Y, ICON_H = Z_TOP + 6, 44              # the icon layer, inside the mint box
-ICON_POS = 16                               # icon positions across the plot (must match the plugin)
-MASK_FRAMES = 32
+# The sketch (right half of the display): the ducked zone between Low and High and the effect's icon on it,
+# which shakes while the effect is heard and glows brighter with Mix.
+SKX, SKY_, SKW, SKH = 780, 50, 467, 240     # its panel, page coordinates
+PX, PY, PW, PH = SKX + 14, SKY_ + 14, SKW - 28, 182   # the plot: 439 x 182; frequency labels under it
+Z_TOP, Z_DUCK = 28, PH - 44                 # inside the plot: the level before the cut, the ducked level
+ICON_W, ICON_H = 84, 64                     # one icon picture (shared by all positions)
+ICON_CY = PY + (Z_TOP + Z_DUCK) // 2        # icon centre, page y
+ICON_POS = 24                               # icon positions across the plot (must match the plugin)
+SHAKE = (0, 4, -4, 10, -10)                 # x offsets: still, a little right / left, a lot right / left
+BRIGHT = (95, 175, 255)                     # icon alpha by Mix: up to 33%, up to 66%, above
+MASK_FRAMES = 24
 FX_COVER_Y = 0
 FX_TEXT = {
     "off":   ("OFF", "No effect. Pick Drive, Bloom, Ring or Crush below.",
@@ -493,7 +497,7 @@ FX_TEXT = {
     "drive": ("DRIVE", "The edge grits and thickens on every hit.",
               "It replaces the ducked edge: Drive sets how hard, Mix how much."),
     "bloom": ("BLOOM", "What the key cuts away comes back as overtones.",
-              "Folded into harmonics above High and added: it changes colour, not just level."),
+              "Harmonics folded from the ducked range, added above High."),
     "ring":  ("RING", "The edge rings like a bell on every hit.",
               "Ring modulation at the edge frequency, gliding up on each hit."),
     "crush": ("CRUSH", "The edge breaks into digital grit on every hit.",
@@ -501,33 +505,40 @@ FX_TEXT = {
 }
 
 
-def _fx_glyph(c, kind, cx, cy):
-    """The effect's icon, about 44 x 36, centred at (cx, cy)."""
+def _fx_glyph(c, kind, cx, cy, alpha=255, k=1.35):
+    """The effect's icon, about 60 x 48 (k = 1.35), centred at (cx, cy)."""
+    col = A.with_alpha(PINK, alpha)
+    lw, gl = 3.2, 1.5 + 3.0 * alpha / 255
     if kind == "drive":
-        pts = [(cx - 22 + i * 4.4, cy + (10 if i % 2 else -10)) for i in range(11)]
-        c.line(pts, PINK, 2.5, glow=3.0)
+        pts = [(cx + k * (-22 + i * 4.4), cy + k * (10 if i % 2 else -10)) for i in range(11)]
+        c.line(pts, col, lw, glow=gl)
     elif kind == "bloom":
-        for k, hgt in enumerate((34, 26, 19, 13)):
-            hx = cx - 15 + k * 10
-            c.line([(hx, cy + 17), (hx, cy + 17 - hgt)], PINK, 3.0, glow=2.5)
+        for j, hgt in enumerate((34, 26, 19, 13)):
+            hx = cx + k * (-15 + j * 10)
+            c.line([(hx, cy + k * 17), (hx, cy + k * (17 - hgt))], col, lw + 0.6, glow=gl)
     elif kind == "ring":
         for d, hgt in ((-6, 30), (6, 30), (-18, 18), (18, 18)):
-            c.line([(cx + d, cy + 16), (cx + d, cy + 16 - hgt)], PINK, 3.0, glow=2.5)
+            c.line([(cx + k * d, cy + k * 16), (cx + k * d, cy + k * (16 - hgt))], col, lw + 0.6, glow=gl)
     elif kind == "crush":
         pts = []
         for i in range(6):
-            x0 = cx - 21 + i * 7
-            yy = cy + (-11, 5, -5, 11, -8, 4)[i]
-            pts += [(x0, yy), (x0 + 7, yy)]
-        c.line(pts, PINK, 2.5, glow=3.0)
+            x0 = cx + k * (-21 + i * 7)
+            yy = cy + k * (-11, 5, -5, 11, -8, 4)[i]
+            pts += [(x0, yy), (x0 + k * 7, yy)]
+        c.line(pts, col, lw, glow=gl)
 
 
 def _sketch_base(c):
-    """The sketch panel and the zone drawn full width; the masks (Low / High) dim what lies outside the band."""
-    c.panel((SKX, SKY_, SKW, SKH), radius=8, fill="ff050407", outline="30ffffff")
+    """The sketch panel, the zone drawn full width and the frequency axis; the masks (Low / High) dim what lies
+    outside the band."""
+    c.panel((SKX, SKY_, SKW, SKH), radius=10, fill="ff050407", outline="30ffffff")
+    for f in (100, 1000, 10000):
+        gx = PX + PW * math.log(f / F_LO) / math.log(F_HI / F_LO)
+        c.line([(gx, PY), (gx, PY + PH)], "16ffffff", 1.0)
     c.polygon([(PX, PY + Z_TOP), (PX + PW, PY + Z_TOP), (PX + PW, PY + PH), (PX, PY + PH)], fill=A.with_alpha(CUT, 55))
     c.line([(PX, PY + Z_TOP), (PX + PW, PY + Z_TOP)], A.with_alpha(CUT, 150), 1.5)   # before the cut
     c.line([(PX, PY + Z_DUCK), (PX + PW, PY + Z_DUCK)], CUT, 2.5)                    # ducked
+    _freq_labels(c, PX, PW, PY + PH + 6, 16, [(20, "20"), (100, "100"), (1000, "1k"), (10000, "10k"), (20000, "20k")])
 
 
 def sketch_mask(path, low_side):
@@ -541,22 +552,27 @@ def sketch_mask(path, low_side):
         if not low_side and x < PW - 0.5:
             c.rect((x, 0, PW - x, PH), "f0050407")
         hx = min(max(x, 1.5), PW - 1.5)
-        c.line([(hx, Z_TOP - 6), (hx, PH)], CUT, 2.0)
+        c.line([(hx, Z_TOP - 8), (hx, PH)], CUT, 2.0)
         frames.append(c)
     A.film_strip(frames, path)
 
 
-def sketch_icons(path, where):
-    """Frame 0 empty; then for each effect (Drive, Bloom, Ring, Crush) ICON_POS positions across the plot. Three
-    layers ("hi", "lo", "mid") so Both can show two icons at once."""
-    frames = [A.Canvas(PW, ICON_H)]
+def icon_x(k):
+    """Page x of the icon picture at position k (0..ICON_POS-1): centred on its frequency, kept inside the plot."""
+    cx = PX + min(max(k / (ICON_POS - 1) * PW, ICON_W / 2 - 6), PW - ICON_W / 2 + 6)
+    return int(round(cx - ICON_W / 2))
+
+
+def sketch_icon(path):
+    """One picture for every position: frame 0 empty, then per effect (Drive, Bloom, Ring, Crush) x brightness
+    (Mix) x shake, as the plugin numbers them."""
+    frames = [A.Canvas(ICON_W, ICON_H)]
     for kind in ("drive", "bloom", "ring", "crush"):
-        for p in range(ICON_POS):
-            x = p / (ICON_POS - 1) * PW
-            cx = min(max(x, 24), PW - 24)        # the plugin puts it in the middle of the part it works on
-            c = A.Canvas(PW, ICON_H)
-            _fx_glyph(c, kind, cx, ICON_H / 2)
-            frames.append(c)
+        for alpha in BRIGHT:
+            for dx in SHAKE:
+                c = A.Canvas(ICON_W, ICON_H)
+                _fx_glyph(c, kind, ICON_W / 2 + dx, ICON_H / 2, alpha)
+                frames.append(c)
     A.film_strip(frames, path)
 
 
@@ -567,9 +583,8 @@ def fx_page(path):
     _bg(c)
     _display(c, FX_DISPLAY, "Edge FX")
     _sketch_base(c)
-    c.text("GLOW", FGX, FGY - 30, 20, INK, "SemiBold")
-    c.text("how strong the effect is right now", FGX + FGW, FGY - 28, 18, MUTED, "Regular", "ra")
-    c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    c.text("NOW", FGX, FGY - 24, 16, MUTED, "SemiBold")
+    c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=5, fill="ff000000", outline="30ffffff")
     _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Effect")
     _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Amount")
     _live_panel(c)
@@ -578,34 +593,59 @@ def fx_page(path):
 
 def fx_desc(path, kind):
     x, y, w, h = FXD
-    w = SKX - 16 - x                            # the text only; the sketch is on the page and its own layers
     c = A.Canvas(w, h)
     title, line1, line2 = FX_TEXT[kind]
-    c.text(title, 0, 4, 30, PINK if kind != "off" else MUTED, "SemiBold")
-    c.text(line1, 0, 50, 24, INK)
-    c.text(line2, 0, 88, 19, MUTED)
+    c.text(title, 0, 4, 32, PINK if kind != "off" else MUTED, "SemiBold")
+    c.text(line1, 0, 58, 22, INK)
+    c.text(line2, 0, 96, 18, MUTED)
+    c.save(path)
+
+
+TMX, TMY, TMW, TMH = SKX + SKW - 14 - 150, SKY_ + 8, 150, 50   # the Timing mini graph, top right of the sketch
+
+
+def fx_timing(path, release):
+    """Timing, in the sketch's corner: the cut's envelope (rise, hold, fall) with the part where the effect plays lit:
+    the hit (Hit) or the fall (Release)."""
+    w, h = TMW, TMH
+    c = A.Canvas(w, h)
+    c.panel((0, 0, w, h), radius=8, fill="e0050407", outline="40ffffff")
+    x0, x1, x2, x3, top, bot = 10, 26, 58, 140, 20, h - 8
+    def fall(x):
+        return top + (bot - top) * (1 - math.exp(-(x - x2) / 22.0))
+    env = [(x0, bot), (x1, top), (x2, top)] + [(x, fall(x)) for x in range(x2, x3 + 1, 4)]
+    c.line(env, A.with_alpha(CUT, 170), 2.0)
+    if release:
+        lit = [(x, fall(x)) for x in range(x2, x3 + 1, 4)]
+        c.polygon(lit + [(x3, bot), (x2, bot)], fill=A.with_alpha(PINK, 70))
+        c.line(lit, PINK, 3.0, glow=2.5)
+    else:
+        lit = [(x0, bot), (x1, top), (x2, top)]
+        c.polygon(lit + [(x2, bot)], fill=A.with_alpha(PINK, 70))
+        c.line(lit, PINK, 3.0, glow=2.5)
+    c.text("ON RELEASE" if release else "ON HIT", w - 8, 3, 13, INK, "SemiBold", "ra")
     c.save(path)
 
 
 def fx_swell_badge(path):
     """Shown while Timing is Release: the effect swells as the cut lets go."""
-    w, h = 300, 40
+    w, h = 230, 36
     c = A.Canvas(w, h)
-    c.panel((1, 1, w - 2, h - 2), radius=19, fill="3aff5c93", outline=PINK, width=1.5)
-    c.text("RELEASE SWELL", w / 2, 8, 20, INK, "SemiBold", "ma")
+    c.panel((1, 1, w - 2, h - 2), radius=17, fill="3aff5c93", outline=PINK, width=1.5)
+    c.text("RELEASE SWELL", w / 2, 7, 18, INK, "SemiBold", "ma")
     c.save(path)
 
 
 def fx_glow_strip(path):
     frames = []
-    segs = 48
+    segs = 32
     sw = FGW / segs
     for k in range(FX_FRAMES):
         lit = int(round(k / (FX_FRAMES - 1) * segs))
         c = A.Canvas(FGW, FGH)
         for s_ in range(segs):
             col = A.mix(LIT_A, PINK, s_ / (segs - 1)) if s_ < lit else "1effffff"
-            c.rect((s_ * sw + 1.5, 4, sw - 3, FGH - 8), col)
+            c.rect((s_ * sw + 1, 3, sw - 2, FGH - 6), col)
         frames.append(c)
     A.film_strip(frames, path)
 
@@ -628,7 +668,8 @@ def main():
     for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png", "source_panel.png",
                 "page_source.png", "source_note.png", "page_spectrum.png", "page_shape.png",
                 "shape_cover_l.png", "shape_cover_r.png",
-                "carve_cover_l.png", "carve_cover_r.png", "mode_icons.png", "env_threshold.png"):
+                "carve_cover_l.png", "carve_cover_r.png", "mode_icons.png", "env_threshold.png",
+                "fx_icon_hi.png", "fx_icon_lo.png", "fx_icon_mid.png", "fx_swell.png"):
         p = os.path.join(OUT, old)
         if os.path.exists(p):
             os.remove(p)
@@ -656,11 +697,11 @@ def main():
     for kind in FX_TEXT:
         fx_desc(os.path.join(OUT, "fx_%s.png" % kind), kind)
     fx_glow_strip(os.path.join(OUT, "fx_glow.png"))
-    fx_swell_badge(os.path.join(OUT, "fx_swell.png"))
+    fx_timing(os.path.join(OUT, "fx_timing_hit.png"), False)
+    fx_timing(os.path.join(OUT, "fx_timing_rel.png"), True)
     sketch_mask(os.path.join(OUT, "fx_mask_lo.png"), True)
     sketch_mask(os.path.join(OUT, "fx_mask_hi.png"), False)
-    for where in ("hi", "lo", "mid"):
-        sketch_icons(os.path.join(OUT, "fx_icon_%s.png" % where), where)
+    sketch_icon(os.path.join(OUT, "fx_icon.png"))
     fx_cover(os.path.join(OUT, "fx_cover.png"))
     for name in sorted(os.listdir(OUT)):
         print("  assets/" + name)
