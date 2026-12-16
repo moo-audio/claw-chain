@@ -1,10 +1,10 @@
-// cpu_bench.cpp - how much CPU Ducker Pro takes, with Meters On and Off. Loads the plugin once and runs a linked
+// cpu_bench.cpp - how much CPU Claw Sidechain takes, with Meters On and Off. Loads the plugin once and runs a linked
 // pair like on the MPC: a Source (kick bursts) and a Target (a busy bass-and-hats signal), 128-frame blocks at
 // 44.1 kHz. Reports each instance's time as a share of real time on this computer, and how many parameter
 // updates per second the plugin sends the host (the meters, the spectrum and the cat).
 //
 //   build:  zig c++ -std=c++17 -O2 -I<sdk>/framework tests/cpu_bench.cpp -o build/cpu_bench(.exe)
-//   run:    build/cpu_bench build/native/ducker-pro.(dll|so|dylib)
+//   run:    build/cpu_bench build/native/claw-sidechain.(dll|so|dylib)
 //
 // SPDX-License-Identifier: MIT
 

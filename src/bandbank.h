@@ -1,4 +1,4 @@
-// bandbank.h - a 12-band Linkwitz-Riley filter bank for Ducker Pro's spectral ducking.
+// bandbank.h - a 12-band Linkwitz-Riley filter bank for Claw Sidechain's spectral sidechain.
 //
 // SPDX-License-Identifier: MIT
 //

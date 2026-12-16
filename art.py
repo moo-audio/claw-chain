@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""art.py - draws Ducker Pro's screen artwork into assets/.
+"""art.py - draws Claw Sidechain's screen artwork into assets/.
 
     python art.py            (needs Pillow and the MPC Plugin SDK; the PNGs are committed, so building does not)
 
@@ -13,8 +13,8 @@ One touch page: three Q-Link columns of controls (Setup, Band, Dynamics) and a d
   key_strip.png     25 frames: the key level meter, -60 .. 0 dB                        (follows Key Level)
   cut_strip.png     25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
   status_strip.png   4 frames: No Source / Linked / Sending / Link Busy                (follows Status)
-  cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)    (follows Duck)
-  cat_groove.png     32 frames: the cat nods, the speaker pumps with the key (Source) (follows Duck)
+  cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)    (follows Cat)
+  cat_groove.png     32 frames: the cat nods, the speaker pumps with the key (Source) (follows Cat)
   source_panel.png   static: what the band view shows in Source mode
 Second page, SPECTRUM: the Band controls and a live 16-band analyzer.
   page_spectrum.png  background: grid, frequency labels, legend
@@ -73,7 +73,7 @@ SKX, SKY = 352, 532                         # KEY meter on a Source
 KX, KY, KW, KH = 988, 74, 268, 44           # key meter
 CX, CY, CW, CH = 988, 158, 268, 44          # cut meter
 SX, SY, SW, SH = 988, 216, 268, 392         # the cat's stage
-DW, DH = SW - 2, 340                        # the cat picture (follows Duck), at the bottom of the stage:
+DW, DH = SW - 2, 340                        # the cat picture (follows Cat), at the bottom of the stage:
 DX, DY = SX + 1, SY + SH - 1 - DH           #   266 x 340 x 4 x 32 frames = 11.6 MB, under the 12 MB per strip
 TX, TY, TW, TH = 1132, 2, 136, 30           # status, in the column's heading row
 # Envelope graph in the Dynamics group (the slot Meters had): attack | hold | release, and the threshold line.
@@ -277,7 +277,7 @@ def source_cover(path):
     c.text("0 dB", SKX + KW, SKY - 30, 22, MUTED, "Regular", "ra")
     c.panel((SKX - 2, SKY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.text("This track is the key.", 700, 512, 22, INK)
-    c.text("Targets on the same Link duck under it.", 700, 546, 20, MUTED)
+    c.text("Targets on the same Link make room for it.", 700, 546, 20, MUTED)
     c.image().crop((QX, QY, QX + QW, QY + QH)).save(path, optimize=True)
 
 
@@ -360,7 +360,7 @@ def legend_target(path):
     """Legend for a Target: what the bars and the red zone mean."""
     c = A.Canvas(LEG_W, LEG_H)
     c.gradient(LIT_B, LIT_A, rect=(0, 8, 24, 16))
-    c.text("In band (after ducking)", 32, 5, 20, INK)
+    c.text("In band (after cut)", 32, 5, 20, INK)
     c.rect((262, 8, 24, 16), DIM)
     c.text("Outside the band", 294, 5, 20, INK)
     c.rect((468, 8, 24, 16), A.with_alpha(CUT, 150))

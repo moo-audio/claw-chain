@@ -8,7 +8,7 @@ SDK="${MPC_SDK:-$ROOT/sdk}"
 PY=python3; command -v python3 >/dev/null || PY=python
 
 $PY "$SDK/tools/build.py" "$ROOT" --desktop
-LIB=$(ls "$ROOT"/build/native/ducker-pro.* | head -1)
+LIB=$(ls "$ROOT"/build/native/claw-sidechain.* | head -1)
 "$SDK/.sdk-tools/host_sim" "$LIB" test --seconds 3 --wav "$ROOT/build/test.wav"
 
 c++ -std=c++17 -O2 -I"$SDK/framework" "$ROOT/tests/link_test.cpp" -o "$ROOT/build/link_test" -ldl

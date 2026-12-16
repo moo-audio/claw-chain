@@ -1,10 +1,20 @@
-# Ducker Pro
+# Claw Sidechain
 
-**Spectral sidechain ducker ("spacer") for Akai MPC, by Moo.**
-Put it on two tracks: the key track in **Source** mode, the track that should make room in **Target** mode.
-The target is pushed down only where the key actually has energy, band by band (12 bands), and only inside
-**Low…High**: a low kick carves out the lows of the bass and leaves its highs alone, a vocal carves its own range
-out of the pad.
+**Frequency-range sidechain for Akai MPC, by Moo.** A multiband (12-band) spectral sidechain, trackspacer-style:
+the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set.
+
+Put it on two tracks: the key track (kick, vocal…) in **Source** mode, the track that should make room (bass, pad…)
+in **Target** mode, same **Link** number. The Target is pushed down band by band, only where the key has energy and
+only inside **Low…High**: a low kick carves out the lows of the bass and leaves its highs alone, a vocal carves its
+own range out of the pad. A live spectrum shows what is cut, and a punk cat punches a speaker as hard as it cuts.
+
+- **Sidechain without routing**: the MPC gives insert effects no sidechain input, so two instances talk to each
+  other directly (Link 1–8, one Source can feed several Targets).
+- **Frequency range control** (Low / High), Amount, Max Cut, Threshold, Attack, Release, Listen Band only.
+- **Gen1 and Gen2**: 32-bit and 64-bit MPCs (tested on an MPC Live III), MPC 3 desktop, Knob FX on the MPC Sample.
+
+Keywords: sidechain, spectral sidechain, multiband sidechain, frequency-range ducking, dynamic EQ, trackspacer,
+kick and bass, make room, mix space.
 
 Built with the official [MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk) (v1.2).
 Runs on standalone MPCs (MPC OS 3.10.1+), in MPC 3 desktop (3.10.2+, desktop plugin testing officially from 3.11),
@@ -120,7 +130,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 | 11 | Live view | Off / On | На странице SPECTRUM. Обновлять ли метры, спектр и кота (Off — меньше нагрузки, звук не меняется). Раньше называлась Meters |
 | 12–14 | Key Level, Reduction, Status | — | Индикаторы (только чтение) |
 | 15–110 | Key 1…32, In 1…32, Out 1…32 | — | Живой спектр (только чтение; плагин пишет их сам) |
-| 111 | Duck | 0…31 | Кот на главной странице (только чтение; плагин пишет сам) |
+| 111 | Cat | 0…31 | Кот на главной странице (только чтение; плагин пишет сам) |
 
 Пресеты (меняют только параметры 0–8, Mode/Link не трогают): Kick vs Bass (по умолчанию), Make Room, Vocal Space, Snare Pocket,
 Hat Hole, Full Pump, Gentle Glue.
@@ -129,7 +139,7 @@ Hat Hole, Full Pump, Gentle Glue.
 
 ## Быстрый старт на MPC
 
-1. Трек с киком → Insert FX → External Plugins → **Ducker Pro** → Mode: **Source**, Link 1.
+1. Трек с киком → Insert FX → External Plugins → **Claw Sidechain** → Mode: **Source**, Link 1.
 2. Трек с басом → тот же плагин → Mode: **Target**, Link 1. Статус должен стать **LINKED**.
 3. Пресет по умолчанию **Kick vs Bass** (Low 20 Гц, High 630 Гц: от самого низа до середины) — бас уступает место кику.
 4. **Listen: Band only** — слышно, какую часть баса вы подавляете. Потом верните **Full track**.
@@ -160,7 +170,7 @@ macOS / Linux:
 32/64-bit MPC и для MPC desktop (Windows x64/ARM64, macOS Intel/Apple Silicon), прогоняет симулятор хоста SDK
 и двухинстансный тест линка (`tests/link_test.cpp`).
 
-Результат: `build/Moo - VST - Ducker Pro/` — эту папку копируют в `VST2 Plugins`.
+Результат: `build/Moo - VST - Claw Sidechain/` — эту папку копируют в `VST2 Plugins`.
 
 Картинки экрана рисует `art.py` (нужен Pillow: `pip install Pillow`); PNG уже лежат в `assets/`, для сборки
 они не перерисовываются.
@@ -176,12 +186,12 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
    ```powershell
    .\scripts\build.ps1 -Install
    ```
-   Плагин попадёт в `Документы\MPC 3\VST2 Plugins\Moo - VST - Ducker Pro`.
+   Плагин попадёт в `Документы\MPC 3\VST2 Plugins\Moo - VST - Claw Sidechain`.
    (Вручную: скопировать папку из `build\` туда же.)
 2. Если MPC 3 открыт: **Tools > Rescan 'External' Plugins**. Если закрыт — плагин появится при следующем запуске.
    В desktop переключателя External Plugin Support нет, плагины видны всегда.
 3. Создайте две дорожки: на одной кик/лупа барабанов, на другой бас или пэд.
-4. На первой: Insert → **External Plugins → Ducker Pro**, Mode **Source**.
+4. На первой: Insert → **External Plugins → Claw Sidechain**, Mode **Source**.
    На второй: тот же плагин, Mode **Target**, Link тот же. Статус → **LINKED**, на CUT видно подавление.
 5. Проверьте Listen: Band only, пресеты, сохранение и повторное открытие проекта.
 6. После пересборки: на Windows загруженную DLL заменить нельзя — закройте проект (или MPC 3),

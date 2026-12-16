@@ -1,4 +1,4 @@
-// Ducker Pro - band-limited "spacer" ducker for the MPC, by Moo.
+// Claw Sidechain - frequency-range ("spectral") sidechain for the MPC, by Moo.
 //
 // SPDX-License-Identifier: MIT
 //
@@ -8,8 +8,8 @@
 // The MPC gives an insert effect exactly two inputs: there is no sidechain bus.
 // So the plugin is used TWICE, as two instances of the same plugin:
 //
-//   track with the KEY sound (kick, vocal...)   -> Ducker Pro, Mode = Source
-//   track that should MAKE ROOM (bass, pad...)   -> Ducker Pro, Mode = Target
+//   track with the KEY sound (kick, vocal...)   -> Claw Sidechain, Mode = Source
+//   track that should MAKE ROOM (bass, pad...)   -> Claw Sidechain, Mode = Target
 //
 // Both instances run inside the same MPC process and share one small piece of
 // memory (the "link"). The Source instance copies its audio (mono) into a ring
@@ -132,13 +132,13 @@ Link g_links[kNumLinks];
 
 } // namespace
 
-class DuckerPro : public mpc::Plugin
+class ClawSidechain : public mpc::Plugin
 {
 public:
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo i;
-        i.name = "Ducker Pro";
+        i.name = "Claw Sidechain";
         i.vendor = "Moo";
         i.uniqueId = MPC_FOURCC('M', 'N', 'C', 'u');   // == "uid" in plugin.json
         i.version = 1000;
@@ -149,7 +149,7 @@ public:
         return i;
     }
 
-    DuckerPro() : mpc::Plugin(makeInfo())
+    ClawSidechain() : mpc::Plugin(makeInfo())
     {
         using namespace mpc;
         addParam(floatParam("output",  "Output",    -24.0f, 12.0f, 0.0f, "dB", 1));
@@ -183,8 +183,8 @@ public:
             }
         // The mascot on the main page (appended). Target: how hard the cat punches = the cut relative to Max Cut, so it is
         // the hardest punch at Max Cut. Source: how hard it grooves = the key level. 32 steps = the 32 frames of its picture.
-        addParam(intParam("duck", "Duck", 0, kDuckFrames - 1, 0));
-        if (numParams() != kNumParams) mpc::log("DuckerPro: parameter count mismatch");
+        addParam(intParam("duck", "Cat",   /* id stays "duck" */ 0, kDuckFrames - 1, 0));
+        if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
         keyBank_.prepare(44100.0, false);
@@ -219,7 +219,7 @@ public:
                                  {kAttack, 15}, {kRelease, 300}});
     }
 
-    ~DuckerPro() override { releaseLink(); }
+    ~ClawSidechain() override { releaseLink(); }
 
     void prepare(double sampleRate, int /*maxBlockSize*/) override
     {
@@ -710,4 +710,4 @@ private:
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;
 };
 
-MPC_PLUGIN_ENTRY(DuckerPro)
+MPC_PLUGIN_ENTRY(ClawSidechain)

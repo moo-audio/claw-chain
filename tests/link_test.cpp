@@ -7,7 +7,7 @@
 //   5. a different Link number does not duck.
 //
 //   build:  zig c++ -std=c++17 -O2 -I<sdk>/framework tests/link_test.cpp -o build/link_test(.exe)
-//   run:    build/link_test build/native/ducker-pro.(dll|so|dylib)
+//   run:    build/link_test build/native/claw-sidechain.(dll|so|dylib)
 //
 // SPDX-License-Identifier: MIT
 

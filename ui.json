@@ -12,7 +12,7 @@
   },
   "pages": [
     {
-      "name": "DUCK",
+      "name": "MAIN",
       "background": "page_main.png",
       "art": [
         {
@@ -84,7 +84,7 @@
           "y": 267,
           "w": 266,
           "h": 340,
-          "param": "Duck",
+          "param": "Cat",
           "frames": 32,
           "visibleWhen": {
             "param": "Mode",
@@ -110,7 +110,7 @@
           "y": 86,
           "w": 480,
           "h": 388,
-          "param": "Duck",
+          "param": "Cat",
           "frames": 16,
           "visibleWhen": {
             "param": "Mode",

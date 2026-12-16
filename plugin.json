@@ -1,5 +1,5 @@
 {
-  "name": "Ducker Pro",
+  "name": "Claw Sidechain",
   "manufacturer": "Moo",
   "version": "1.0.0",
   "sdk-version": "1.2",
@@ -9,7 +9,7 @@
   "numInputs": 2,
   "numOutputs": 2,
   "category": "Effect",
-  "shortName": "DuckerPro",
+  "shortName": "Claw SC",
   "knobs": [
     {
       "parameter": 1,
@@ -38,9 +38,9 @@
       "label": "Mode"
     }
   ],
-  "file32": "VST/ducker-pro-arm32.so",
-  "file64": "VST/ducker-pro-arm64.so",
-  "description": "Spectral spacer/ducker: a Source instance on the key track ducks every Target instance on the same link band by band (12 bands), only where the key has energy and only inside Low..High.",
+  "file32": "VST/claw-sidechain-arm32.so",
+  "file64": "VST/claw-sidechain-arm64.so",
+  "description": "Frequency-range sidechain (spectral, 12 bands, trackspacer-style): a Source instance on the key track cuts every Target instance on the same link band by band, only where the key has energy and only inside Low..High.",
   "author": "Moo",
   "url": "",
   "license": "MIT"

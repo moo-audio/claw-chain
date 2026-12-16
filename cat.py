@@ -1,7 +1,7 @@
-"""cat.py - Ducker Pro's mascot: a punk cat that punches a speaker as hard as the plugin ducks.
+"""cat.py - Claw Sidechain's mascot: a punk cat that punches a speaker as hard as the plugin cuts.
 
 The drawings are in art-src/cat (white background). This file cuts them out and builds the film strips that the
-main page shows; art.py calls it. Frames follow the read-only parameter Duck (0..31), which the plugin sets from
+main page shows; art.py calls it. Frames follow the read-only parameter Cat (id "duck", 0..31), which the plugin sets from
 the gain reduction relative to Max Cut, so the cat moves with the signal and with Attack / Release.
 
 Target (punch):  0-15 idle and winding up (cut 0..half of Max Cut); 16-23 attack and 24-31 attack (max), each
@@ -178,7 +178,7 @@ class Stage:
 
     # ---- frames ------------------------------------------------------------------------------------------------
     def punch(self, i, n=32):
-        """Target, frame i of 32. The plugin picks the frame (see the Duck parameter in the plugin):
+        """Target, frame i of 32. The plugin picks the frame (see the Cat parameter in the plugin):
              0..15  the cut from 0 to half of Max Cut: idle, winding up, winding up more
             16..23  attack, the cut from half to all of Max Cut
             24..31  attack (max), the same depths: strong hits take turns between the two"""
