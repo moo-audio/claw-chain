@@ -4,9 +4,9 @@
 the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set.
 
 Put it on two tracks: the key track (kick, vocal…) in **Key** mode, the track that should make room (bass, pad…)
-in **Target** mode, same **Link** number. The Target is pushed down band by band, only where the key has energy and
-only inside **Low…High**: a low kick carves out the lows of the bass and leaves its highs alone, a vocal carves its
-own range out of the pad. A live spectrum shows what is cut, and a punk cat punches a speaker as hard as it cuts.
+in **Target** mode, same **Link** number. The Target is pushed down inside **Low…High**, the whole range, deepest
+where the key's spectrum is loudest: a kick pushes the bass out of its way, a vocal carves its own range out of the
+pad. **Amount** is how much of **Max Cut** a key takes: 30% a touch, 60% clearly, 100% all the way. A live spectrum shows what is cut, and a punk cat punches a speaker as hard as it cuts.
 
 - **Sidechain without routing**: the MPC gives insert effects no sidechain input, so two instances talk to each
   other directly (Link 1–8, one Key can feed several Targets).
@@ -45,17 +45,18 @@ and as Knob FX on the MPC Sample.
 key (из линка) -> банк из 12 полос -> уровень ключа в каждой полосе
                -> в каждой полосе: Max Cut x Amount
                   x глубина (насколько ключ выше Threshold; полная — на 18 dB выше)
-                  x форма (полоса против самой громкой полосы ключа: там 1, на 9 dB тише — 1/2, на 18 dB — 0)
+                  x форма (1 там, где ключ громче всего; не меньше 0.7 во всей остальной полосе Low..High)
                   x доля полосы внутри Low..High
                -> Attack / Release сглаживают само подавление      = подавление этой полосы
 
 свой вход -> банк из 12 полос Linkwitz-Riley (с фазовой компенсацией) -> полоса x её усиление -> сумма -> Level
 ```
 
-Каждая полоса (5/6 октавы: ~36, 63, 112, 200, 356, 632 Гц, 1.1, 2, 3.6, 6.3, 11 кГц) приглушается только энергией
-ключа **в этой же полосе**. Поэтому низкий кик давит низ баса и не трогает его верх, даже если Low…High — весь
-диапазон: в кике просто нет этих частот. Тест: ключ 50 Гц режет цель на 60 Гц на ~10 dB, а цель на 3 кГц —
-на 0.0 dB; ключ 3 кГц — наоборот.
+Полосы — по 5/6 октавы: ~36, 63, 112, 200, 356, 632 Гц, 1.1, 2, 3.6, 6.3, 11 кГц. Давится **вся** полоса
+Low…High, сильнее всего там, где громче всего ключ, и не меньше 70 % от этого везде в полосе. Так бас уступает
+кику целиком, включая гармоники выше кика, которые дают ощущение громкости баса, а не только самый низ. Замер
+(бас 55 Гц с гармониками, громкий кик, Max Cut 24): Amount 30 % — бас тише на 6 dB, 60 % — на 12 dB,
+100 % — на 19 dB. Тест: ключ 50 Гц режет цель на 60 Гц глубже, чем на 3 кГц, ключ 3 кГц — наоборот.
 
 Банк фильтров — дерево кроссоверов LR4, у каждой ветки фазовая компенсация, поэтому полосы в сумме дают ровно
 вход (плоская АЧХ, только мягкий фазовый сдвиг): без подавления Target прозрачен, подавление одной полосы — плавный

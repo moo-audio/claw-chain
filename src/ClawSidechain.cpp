@@ -20,13 +20,13 @@
 //
 //   key (from the link) -> 12-band filter bank -> one envelope per band (Attack/Release)
 //                       -> per band: Max Cut x Amount x depth (key over Threshold, full 18 dB above it)
-//                          x shape (the band against the key's loudest band)
+//                          x shape (1 where the key is loudest, at least 0.7 elsewhere in Low..High)
 //                          x how much of the band lies inside Low..High        = that band's cut
 //
 //   own input -> 12-band Linkwitz-Riley filter bank (phase compensated) -> band b x its gain -> sum -> Output
 //
-// The cut follows the shape of the key's spectrum: deepest where the key is
-// loudest, half as deep 15 dB below that, none 30 dB below. A low kick cuts the
+// The whole Low..High range is cut, deepest where the key's spectrum is loudest
+// and at least 70% of that everywhere else in the range. A low kick cuts the
 // lows of the bass and leaves its highs alone even when Low..High covers
 // everything, because a kick has no highs. The bank sums back flat, so
 // with no cut the Target is transparent (only a gentle phase shift); outside
@@ -114,7 +114,7 @@ constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
 constexpr float  kMinBandRatio = 1.26f;   // High is at least this times Low (1/3 octave)
 constexpr int    kDuckFrames = 32;          // frames of the mascot pictures (punch / groove)
 constexpr float kDepthSpanDb = 18.0f;    // the cut reaches its full depth this far above Threshold
-constexpr float kBandLiftDb  = 10.0f;    // one of 12 bands is ~10 dB below the whole key: compared at +10 dB
+constexpr float kShapeFloor  = 0.7f;     // every band inside Low..High gets at least 70% of the cut
 constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 // Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
@@ -409,11 +409,10 @@ private:
             // One envelope per band (Attack / Release). The cut:
             //   depth  = how far the key (all its bands inside Low..High together) is over Threshold, 0 at the
             //            threshold, 1 from kDepthSpanDb above it;
-            //   shape  = each band against the key's loudest band: 1 there, 1/2 kShapeHalfDb below it, 0 at twice
-            //            that: the cut covers the part of the spectrum where the key sounds, strongest where it is
-            //            loudest, not just the one band the key peaks in;
-            //   cut    = Max Cut x Amount x depth x shape x how much of the band lies inside Low..High, where depth
-            //            is also limited by the key's own level in that band over Threshold.
+            //   shape  = 1 in the key's loudest band, falling towards kShapeFloor (70%) for bands where the key is
+            //            2 x kShapeHalfDb or more below that: the whole Low..High range makes room, most where the
+            //            key sounds;
+            //   cut    = Max Cut x Amount x depth x shape x how much of the band lies inside Low..High.
             // So Amount is the share of Max Cut a loud key takes: 50% half of it, 100% all of it.
             float gStart[kBands], gStep[kBands], bandDb[kBands];
             float keyPow = 0.0f, loudest = -120.0f;
@@ -443,13 +442,11 @@ private:
             {
                 const float w = weight_[b];
                 if (w <= 0.0f) { bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; gStart[b] = 1.0f; gStep[b] = 0.0f; continue; }
-                const float shape = mpc::clamp(1.0f + (bandDb[b] - loudest) / (2.0f * kShapeHalfDb), 0.0f, 1.0f);
-                // ...and only where the key itself is over Threshold in that band: the first ms of a hit spill a
-                // little into every band before the loud one is up, and that must not count as "near the loudest".
-                // A band holds ~1/12 of a full key, so it is compared at +kBandLiftDb: Threshold means the same for
-                // the band and for the whole key.
-                const float over = mpc::clamp((bandDb[b] + kBandLiftDb - thresh) / kDepthSpanDb, 0.0f, 1.0f);
-                const float want = w * maxCut * amount * std::fmin(depth, over) * shape;
+                // Spectral shape, but never below kShapeFloor: the whole Low..High range makes room (a bass is loud
+                // in its harmonics, above the kick), deepest where the key sounds.
+                const float shape = kShapeFloor + (1.0f - kShapeFloor) *
+                                    mpc::clamp(1.0f + (bandDb[b] - loudest) / (2.0f * kShapeHalfDb), 0.0f, 1.0f);
+                const float want = w * maxCut * amount * depth * shape;
                 float gr = bandCut_[b];
                 gr += (want > gr ? cAtt : cRel) * (want - gr);
                 bandCut_[b] = gr = flushDenormal(gr);

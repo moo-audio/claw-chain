@@ -2,7 +2,7 @@
 // plugin sits on two tracks: one in Mode Source (the key), one in Mode Target (ducked). Checks that:
 //   1. a Target with no Source is transparent,
 //   2. the key ducks the target INSIDE the Low..High band,
-//   3. the target is left alone OUTSIDE the band,
+//   3. the target is left alone OUTSIDE the band (inside it, deepest where the key sounds),
 //   4. it works whichever instance the host processes first,
 //   5. a different Link number does not duck.
 //
@@ -271,18 +271,23 @@ int main(int argc, char** argv)
         sb.close(); tb.close();
     }
 
-    // 3b. spectral: the band is the whole range (20 Hz..20 kHz). A low key (50 Hz) cuts a 60 Hz target but leaves a
-    //     3 kHz target alone (a kick has no highs); a 3 kHz key cuts the 3 kHz target and leaves 60 Hz alone.
+    // 3b. spectral emphasis: the band is the whole range (20 Hz..20 kHz), so all of it makes room, but most where the
+    //     key sounds: a 50 Hz key cuts a 60 Hz target deeper than a 3 kHz one, and a 3 kHz key the other way round;
+    //     the far one still gets at least 60% of the near one (shape floor 70%).
     tgt.e->setParameter(tgt.e, kLow, 0.0f);
     tgt.e->setParameter(tgt.e, kHigh, 1.0f);
-    r = runPair(src, tgt, 60.0, false, 3.0, 50.0);
-    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 6.0, "spectral: 50 Hz key ducks a 60 Hz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
-    r = runPair(src, tgt, 3000.0, false, 3.0, 50.0);
-    check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 0.5, "spectral: 50 Hz key leaves a 3 kHz target alone", db(r.rmsKeyOn), db(r.rmsKeyOff));
-    r = runPair(src, tgt, 3000.0, false, 3.0, 3000.0);
-    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 6.0, "spectral: 3 kHz key ducks a 3 kHz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
-    r = runPair(src, tgt, 60.0, false, 3.0, 3000.0);
-    check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 0.5, "spectral: 3 kHz key leaves a 60 Hz target alone", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    {
+        auto cut = [&](double targetHz, double keyHz) {
+            const Result rr = runPair(src, tgt, targetHz, false, 3.0, keyHz);
+            return db(0.5 / std::sqrt(2.0)) - db(rr.rmsKeyOn);
+        };
+        const double lowNear = cut(60.0, 50.0), lowFar = cut(3000.0, 50.0);
+        const double highNear = cut(3000.0, 3000.0), highFar = cut(60.0, 3000.0);
+        check(lowNear > 6.0 && lowFar < lowNear - 1.0 && lowFar > 0.6 * lowNear,
+              "spectral: 50 Hz key cuts 60 Hz deepest, 3 kHz less (dB)", lowNear, lowFar);
+        check(highNear > 6.0 && highFar < highNear - 1.0 && highFar > 0.6 * highNear,
+              "spectral: 3 kHz key cuts 3 kHz deepest, 60 Hz less (dB)", highNear, highFar);
+    }
     tgt.e->setParameter(tgt.e, kLow, logNorm(30.0f, 20.0f, 20000.0f));
     tgt.e->setParameter(tgt.e, kHigh, logNorm(200.0f, 20.0f, 20000.0f));
 
