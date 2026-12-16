@@ -26,8 +26,8 @@
   ],
   "shiftKnobs": [
     {
-      "parameter": 2,
-      "label": "Max Cut"
+      "parameter": 3,
+      "label": "Thresh"
     },
     {
       "parameter": 7,

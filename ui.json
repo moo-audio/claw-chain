@@ -1188,14 +1188,7 @@
             "choice": "Target"
           }
         },
-        {
-          "param": "Max Cut",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
+        "empty",
         {
           "param": "Threshold",
           "widget": "knob",

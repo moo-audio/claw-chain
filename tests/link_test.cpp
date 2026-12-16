@@ -37,7 +37,7 @@ static VstIntPtr host(AEffect*, VstInt32 op, VstInt32, VstIntPtr, void*, float)
 
 typedef AEffect* (*EntryProc)(audioMasterCallback);
 
-enum { kAmount = 1, kMaxCut = 2, kThreshold = 3, kLow = 4, kHigh = 5, kAttack = 6, kRelease = 7, kMode = 9, kLink = 10, kOutput = 0 };
+enum { kAmount = 1, kThreshold = 3, kLow = 4, kHigh = 5, kAttack = 6, kRelease = 7, kMode = 9, kLink = 10, kOutput = 0 };
 static const double kSr = 44100.0, kPi = 3.14159265358979;
 static const int kBlock = 128;
 
@@ -126,8 +126,7 @@ int main(int argc, char** argv)
     src.e->setParameter(src.e, kLink, 0.0f);
     tgt.e->setParameter(tgt.e, kMode, 0.0f);
     tgt.e->setParameter(tgt.e, kLink, 0.0f);
-    tgt.e->setParameter(tgt.e, kAmount, 1.0f);           // 100 %
-    tgt.e->setParameter(tgt.e, kMaxCut, 0.5f);           // 12 dB
+    tgt.e->setParameter(tgt.e, kAmount, 0.6f);           // 60 %: ~16 dB deep
     tgt.e->setParameter(tgt.e, kThreshold, 0.5f);        // -30 dB
     tgt.e->setParameter(tgt.e, kLow, logNorm(30.0f, 20.0f, 20000.0f));
     tgt.e->setParameter(tgt.e, kHigh, logNorm(200.0f, 20.0f, 20000.0f));
@@ -251,13 +250,12 @@ int main(int argc, char** argv)
     }
 
     // 3a. balance: Amount is the share of Max Cut a key over Threshold takes, about the same for a loud key and one
-    //     18 dB quieter. Max Cut 24 dB (and 48), Low..High 20..630 Hz, 100 Hz key and target. The cut is measured against the
+    //     18 dB quieter (Amount alone sets the depth: 20% ~4 dB, 50% ~12 dB, 100% gone), Low..High 20..630 Hz, 100 Hz key and target. The cut is measured against the
     //     untouched target (0.5 sine = -9.03 dB rms), not against the release tail.
     {
         Inst sb, tb; sb.open(entry); tb.open(entry);
         sb.e->setParameter(sb.e, kMode, 1.0f);
         sb.e->setParameter(sb.e, kLink, 6.0f / 7.0f); tb.e->setParameter(tb.e, kLink, 6.0f / 7.0f);   // link 7
-        tb.e->setParameter(tb.e, kMaxCut, 0.5f);   // 24 dB of 0..48
         auto cutAt = [&](double amount, double keyAmp) {
             tb.e->setParameter(tb.e, kAmount, (float)(amount / 100.0));
             const Result r = runPair(sb, tb, 100.0, false, 3.0, 100.0, keyAmp);
@@ -283,17 +281,14 @@ int main(int argc, char** argv)
                 if (in8 > 0 && out8 >= 32) deepest = std::max(deepest, in8 - (out8 - 32));
                 else if (in8 > 0 && out8 == 0) deepest = std::max(deepest, in8);
             }
-            const bool ok = deepest * 2.0 >= 0.7 * loud100;
+            const bool ok = deepest * 2.0 >= 0.7 * std::fmin(loud100, 46.0);   // the picture ends 62 dB down
             std::printf("%s  %-58s drawn %d dB, real %.1f dB\n", ok ? "PASS" : "FAIL", "spectrum: the drawn cut zone is as deep as the cut", deepest * 2, loud100);
             if (!ok) ++fails;
         }
-        tb.e->setParameter(tb.e, kMaxCut, 1.0f);   // 48 dB: the Target all but gone
-        const double max48 = cutAt(100, 0.8);
-        std::printf("%s  %-58s %.1f dB\n", max48 > 30.0 ? "PASS" : "FAIL", "balance: Amount 100%, Max Cut 48 dB silences the band", max48);
-        if (max48 <= 30.0) ++fails;
-        const bool ok = loud100 > 16.0 && quiet100 > 12.0 && loud50 > 7.0 && loud50 < 14.0 && loud20 < 7.0;
+
+        const bool ok = loud100 > 40.0 && quiet100 > 30.0 && loud50 > 8.0 && loud50 < 16.0 && loud20 > 2.0 && loud20 < 7.0;
         std::printf("%s  %-58s 100%%: loud %.1f quiet %.1f | 50%% %.1f | 20%% %.1f dB\n", ok ? "PASS" : "FAIL",
-                    "balance: Amount 100% presses hard, also a quiet key", loud100, quiet100, loud50, loud20);
+                    "balance: Amount 20% a touch, 50% clear, 100% gone", loud100, quiet100, loud50, loud20);
         if (!ok) ++fails;
         sb.close(); tb.close();
     }

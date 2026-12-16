@@ -6,11 +6,11 @@ the kick carves room in the bass only at the frequencies it actually plays, and 
 Put it on two tracks: the key track (kick, vocal…) in **Key** mode, the track that should make room (bass, pad…)
 in **Target** mode, same **Link** number. The Target is pushed down inside **Low…High**, the whole range, deepest
 where the key's spectrum is loudest: a kick pushes the bass out of its way, a vocal carves its own range out of the
-pad. **Amount** is how much of **Max Cut** a key takes: 30% a touch, 60% clearly, 100% all the way. A live spectrum shows what is cut, and a punk cat punches a speaker as hard as it cuts.
+pad. **Amount** is the one strength knob: 20% a touch, 50% clearly, 100% the range gone on every hit. A live spectrum shows what is cut, and a punk cat punches a speaker as hard as it cuts.
 
 - **Sidechain without routing**: the MPC gives insert effects no sidechain input, so two instances talk to each
   other directly (Link 1–8, one Key can feed several Targets).
-- **Frequency range control** (Low / High), Amount, Max Cut, Threshold, Attack, Release, Listen Band only.
+- **Frequency range control** (Low / High), Amount, Threshold, Attack, Release, Listen Band only.
 - **Gen1 and Gen2**: 32-bit and 64-bit MPCs, MPC 3 desktop, Knob FX on the MPC Sample.
 - **Tested** (v1.0.0, 2026-12-16): MPC Live III (Gen2) standalone, MPC OS 3.11.0; MPC 3 desktop 3.11.0 on Windows.
   Not yet tested on a Gen1 MPC or on the MPC Sample.
@@ -43,7 +43,7 @@ and as Knob FX on the MPC Sample.
 
 ```
 key (из линка) -> банк из 12 полос -> уровень ключа в каждой полосе
-               -> в каждой полосе: Max Cut x Amount
+               -> в каждой полосе: глубина от Amount (20 % ~4 dB, 50 % ~12 dB, 75 % ~24 dB, 100 % — полоса глушится)
                   x глубина (насколько ключ выше Threshold; полная — на 18 dB выше)
                   x форма (1 там, где ключ громче всего; не меньше 0.7 в остальной полосе Low..High,
                     с ростом Amount выравнивается: при 100 % вся полоса одинаково)
@@ -55,10 +55,10 @@ key (из линка) -> банк из 12 полос -> уровень ключ�
 
 Полосы — по 5/6 октавы: ~36, 63, 112, 200, 356, 632 Гц, 1.1, 2, 3.6, 6.3, 11 кГц. Давится **вся** полоса
 Low…High, сильнее всего там, где громче всего ключ, и не меньше 70 % от этого везде в полосе; чем выше Amount,
-тем ровнее, при 100 % — вся полоса до Max Cut. Так бас уступает
+тем ровнее, при 100 % — вся полоса глушится одинаково. Так бас уступает
 кику целиком, включая гармоники выше кика, которые дают ощущение громкости баса, а не только самый низ. Замер
-(бас 55 Гц с гармониками, громкий кик, Max Cut 24): Amount 30 % — бас тише на 6 dB, 60 % — на 12 dB,
-100 % — на ~24 dB; с Max Cut 48 при 100 % — на ~47 dB, то есть бас в полосе на ударах практически исчезает. Тест: ключ 50 Гц режет цель на 60 Гц глубже, чем на 3 кГц, ключ 3 кГц — наоборот.
+(тон в полосе, громкий ключ): Amount 20 % — тише на 4 dB, 50 % — на 12 dB,
+100 % — на 65 dB, то есть в полосе на ударах тишина. Тест: ключ 50 Гц режет цель на 60 Гц глубже, чем на 3 кГц, ключ 3 кГц — наоборот.
 
 Банк фильтров — дерево кроссоверов LR4, у каждой ветки фазовая компенсация, поэтому полосы в сумме дают ровно
 вход (плоская АЧХ, только мягкий фазовый сдвиг): без подавления Target прозрачен, подавление одной полосы — плавный
@@ -92,7 +92,7 @@ Target'ы. Громкость самого трека Key не меняет. С�
 - **CUT** — сколько dB срезается прямо сейчас в самой подавленной полосе, 0…48 dB. В цветах ключа (бирюзовый → мятный): подавление — это работа ключа, а не ошибка; красным остаётся только Link Busy.
 - **Status** — No Key / Linked / Sending / Link Busy, в строке заголовка монитора.
 - **Кот** — живой индикатор под метрами, справа на мониторе. В **Target** он бьёт лапой по колонке, насколько сильно идёт
-  подавление: сидит спокойно без него, замахивается, пока срез меньше половины **Max Cut**, и бьёт, когда
+  подавление: сидит спокойно без него, замахивается, пока срез меньше половины глубины, заданной **Amount**, и бьёт, когда
   больше. Сильные удары чередуются: один — просто удар, следующий — с зажмуренными глазами. Движение идёт за огибающей, поэтому учитывает **Attack** и **Release**. От удара колонка
   отъезжает, диффузор прогибается, летят волны. В **Key** кот кивает в такт ключу, а колонка качает.
   Рисунки лежат в `art-src/cat`, анимацию из них собирает `cat.py`.
@@ -117,7 +117,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 - **вне полосы** — серый столбик, трек **как есть** (там ничего не подавляется);
 - **линейка сверху** — границы полосы Low/High.
 - Спектр занимает верх во всю ширину, под ним две строки ручек, каждая — одна группа Q-Links:
-  **Band** — Low, High, Amount, Max Cut; **Envelope** — Threshold, Attack, Release и
+  **Band** — Low, High, Amount; **Envelope** — Threshold, Attack, Release и
   отдельно **Live view** (метры, спектр, кот).
 
 **Key** показывает спектр своего звука (ключа, с уровнем Level) столбиками от бирюзового к мятному — холодные цвета, чтобы его экран нельзя было спутать с тёплыми столбиками Target.
@@ -139,8 +139,8 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 | # | Параметр | Диапазон | Назначение |
 |---|---|---|---|
 | 0 | Level | −24…+12 dB | Target: выходной уровень трека. Key: уровень, с которым ключ уходит в Link (сам трек не меняется). Раньше называлась Output |
-| 1 | Amount | 0…100 % | Какую долю **Max Cut** забирает громкий ключ: 50 % — половину, 100 % — всё (Target в зоне ключа передавлен). По умолчанию 60 % |
-| 2 | Max Cut | 0…48 dB | Максимальная глубина подавления: 24 dB — очень сильно, 48 dB — практически полное глушение. По умолчанию 18 dB |
+| 1 | Amount | 0…100 % | Сила подавления, единственная ручка силы: 20 % — ~4 dB, 50 % — ~12 dB, 75 % — ~24 dB, 90 % — ~40 dB, 100 % — полоса на ударе глушится полностью. По умолчанию 50 % |
+| 2 | Unused | — | Бывший Max Cut: больше ни на что не влияет и не показывается (номер сохранён ради старых проектов) |
 | 3 | Threshold | −60…0 dB | Уровень ключа, с которого начинается подавление; на 18 dB выше — полная глубина. По умолчанию −40 dB |
 | 4 | Low | 20 Гц…20 кГц | Нижняя граница диапазона, где цель может подавляться |
 | 5 | High | 20 Гц…20 кГц | Верхняя граница (минимум 1/3 октавы выше Low). Low и High упираются друг в друга (не ближе 1/3 октавы) |
@@ -157,7 +157,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 Пресеты (меняют только параметры 0–8, Mode/Link не трогают): Kick vs Bass (по умолчанию), Make Room, Vocal Space, Snare Pocket,
 Hat Hole, Full Pump, Gentle Glue.
 
-**MPC Sample (Knob FX):** ручки — Amount, Low, High; SHIFT + ручки — Max Cut, Release, Mode.
+**MPC Sample (Knob FX):** ручки — Amount, Low, High; SHIFT + ручки — Threshold, Release, Mode.
 
 ## Быстрый старт на MPC
 
@@ -166,8 +166,8 @@ Hat Hole, Full Pump, Gentle Glue.
 2. Трек с басом → тот же плагин → Mode: **Target**, Link 1. Статус должен стать **LINKED**.
 3. Пресет по умолчанию **Kick vs Bass** (Low 20 Гц, High 630 Гц: от самого низа до середины) — бас уступает место кику.
 4. **Listen: Band only** — слышно, какую часть баса вы подавляете. Потом верните **Full track**.
-5. Сила — ручка **Amount** (доля Max Cut): 30 % — едва заметно, 60 % — отчётливо, 100 % — бас в зоне кика
-   передавлен. Если ключ тихий и CUT не растёт, опустите **Threshold**.
+5. Сила — ручка **Amount**: 20 % — едва заметно, 50 % — отчётливо, 100 % — бас в полосе на ударе
+   глушится полностью. Если ключ тихий и CUT не растёт, опустите **Threshold**.
 
 ---
 

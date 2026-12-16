@@ -19,7 +19,7 @@ MAIN: the Setup column, and a monitor over the other three columns.
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
-CARVE: the live spectrum across the top; under it two rows, each one Q-Link group: Band (Low, High, Amount, Max Cut)
+CARVE: the live spectrum across the top; under it two rows, each one Q-Link group: Band (Low, High, Amount)
   and Envelope (Threshold, Attack, Release), with Live view beside it.
   page_carve.png     background: panels, grid, frequency labels, the Live view note
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
@@ -292,7 +292,7 @@ def source_cover(path):
 
 # ---- CARVE page --------------------------------------------------------------------------------------------------
 # Q-Link groups are rows: the spectrum fills the top two rows (no controls there), row 3 is the Band group
-# (Low, High, Amount, Max Cut), row 4 the Envelope group (Threshold, Attack, Release) and Live view.
+# (Low, High, Amount), row 4 the Envelope group (Threshold, Attack, Release) and Live view.
 SPEC = (13, 35, 1254, 265)                  # the live spectrum display, full width over rows 1-2
 RX, RY, RW, RH = 33, 46, 1214, 24           # ruler with the Low / High band edges
 GX, GY, GW, GH = 33, 78, 1214, 186          # bar area
@@ -335,7 +335,7 @@ def _envelope_panels(c, target=True):
 
 
 def spectrum_page(path):
-    """CARVE: the live spectrum across the top; under it the Band row (Low, High, Amount, Max Cut) and the
+    """CARVE: the live spectrum across the top; under it the Band row (Low, High, Amount) and the
     Envelope row (Threshold, Attack, Release) with Live view. Each row is one Q-Link group."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
@@ -372,7 +372,7 @@ def carve_cover(path):
     x = A.SLOT_X[0]
     c.text("KEY", x, 350, 22, PINK, "SemiBold")
     c.text("The spectrum shows this track's sound, as sent to its Link.", x, 388, 22, INK)
-    c.text("Low, High, Amount, Max Cut and the envelope are set on each Target.", x, 424, 20, MUTED)
+    c.text("Low, High, Amount and the envelope are set on each Target.", x, 424, 20, MUTED)
     c.image().crop((0, COVER_Y, A.PAGE_W, A.PAGE_H)).save(path, optimize=True)
 
 
