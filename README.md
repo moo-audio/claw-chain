@@ -254,8 +254,8 @@ Make Room, Vocal Space, Snare Pocket, Hat Hole, Full Pump, Gentle Glue — бе�
 ## Сборка
 
 ```
-git clone --recurse-submodules https://github.com/moo-audio/claw-sidechain.git
-cd claw-sidechain
+git clone --recurse-submodules https://github.com/moo-audio/claw-chain.git
+cd claw-chain
 ```
 
 Windows (PowerShell):
