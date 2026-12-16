@@ -70,7 +70,7 @@ struct Result { double rmsKeyOn, rmsKeyOff; };
 
 // Runs source+target for `seconds`; the target hears a sine at targetHz. Measures target output RMS while the
 // key sounds (skipping the first 30 ms of each burst for the attack) and while it is silent (skipping 200 ms of release).
-static Result runPair(Inst& src, Inst& tgt, double targetHz, bool targetFirst, double seconds = 3.0)
+static Result runPair(Inst& src, Inst& tgt, double targetHz, bool targetFirst, double seconds = 3.0, double keyHz = 100.0)
 {
     double sOn = 0, sOff = 0; long nOn = 0, nOff = 0;
     long frame = 0;
@@ -80,7 +80,7 @@ static Result runPair(Inst& src, Inst& tgt, double targetHz, bool targetFirst, d
         for (int i = 0; i < kBlock; ++i)
         {
             const double t = (frame + i) / kSr;
-            const float k = keyOn(t) ? (float)(0.8 * std::sin(2 * kPi * 60.0 * t)) : 0.0f;
+            const float k = keyOn(t) ? (float)(0.8 * std::sin(2 * kPi * keyHz * t)) : 0.0f;
             src.l[i] = src.r[i] = k;
             tgt.l[i] = tgt.r[i] = (float)(0.5 * std::sin(2 * kPi * targetHz * t));
         }
@@ -154,7 +154,7 @@ int main(int argc, char** argv)
             for (int i = 0; i < kBlock; ++i)
             {
                 const double t = (frame + i) / kSr;
-                src.l[i] = src.r[i] = (frame + i) < stopFrame ? (float)(0.8 * std::sin(2 * kPi * 60.0 * t)) : 0.0f;
+                src.l[i] = src.r[i] = (frame + i) < stopFrame ? (float)(0.8 * std::sin(2 * kPi * 100.0 * t)) : 0.0f;
                 tgt.l[i] = tgt.r[i] = (float)(0.5 * std::sin(2 * kPi * 100.0 * t));
             }
             src.run(); tgt.run();
@@ -164,15 +164,15 @@ int main(int argc, char** argv)
                 // 2b. while the key plays, the live spectrum (32 bands, indices: Key 15.., In 47.., Out 79..):
                 //   Target: no key lines; band 8 (92-114 Hz, the 100 Hz target, inside Low..High 30-200 Hz) shows a
                 //           lit bar (Out >= 32) BELOW the level before ducking (In): the red cut zone is visible.
-                //   Source: its own key (60 Hz) lights band 6 (55-68 Hz), not band 24.
+                //   Source: its own key (100 Hz) lights band 8 (92-114 Hz), not band 24.
                 auto lv = [&](AEffect* e, int idx, float range) { return (int)std::lround(e->getParameter(e, idx) * range); };
                 int keySum = 0;
                 for (int b = 0; b < 32; ++b) keySum += lv(tgt.e, 15 + b, 31);
                 const int in8 = lv(tgt.e, 47 + 7, 31), out8 = lv(tgt.e, 79 + 7, 63);
-                const int src6 = lv(src.e, 15 + 5, 31), src24 = lv(src.e, 15 + 23, 31);
-                const bool ok = keySum == 0 && out8 >= 32 && in8 > 0 && out8 - 32 < in8 - 2 && src6 > src24 + 6;
-                std::printf("%s  %-58s tgt key %d in8 %d out8 %d | src key6 %d key24 %d\n", ok ? "PASS" : "FAIL",
-                            "spectrum: cut zone in band, no key lines on Target", keySum, in8, out8, src6, src24);
+                const int src8 = lv(src.e, 15 + 7, 31), src24 = lv(src.e, 15 + 23, 31);
+                const bool ok = keySum == 0 && out8 >= 32 && in8 > 0 && out8 - 32 < in8 - 2 && src8 > src24 + 6;
+                std::printf("%s  %-58s tgt key %d in8 %d out8 %d | src key8 %d key24 %d\n", ok ? "PASS" : "FAIL",
+                            "spectrum: cut zone in band, no key lines on Target", keySum, in8, out8, src8, src24);
                 if (!ok) ++fails;
             }
             if (frame > stopFrame && clearFrame < 0)
@@ -198,6 +198,21 @@ int main(int argc, char** argv)
         std::printf("%s  %-58s in24 %d out24 %d\n", ok ? "PASS" : "FAIL", "spectrum: outside the band drawn as it is", in24, out24);
         if (!ok) ++fails;
     }
+
+    // 3b. spectral: the band is the whole range (20 Hz..20 kHz). A low key (50 Hz) cuts a 60 Hz target but leaves a
+    //     3 kHz target alone (a kick has no highs); a 3 kHz key cuts the 3 kHz target and leaves 60 Hz alone.
+    tgt.e->setParameter(tgt.e, kLow, 0.0f);
+    tgt.e->setParameter(tgt.e, kHigh, 1.0f);
+    r = runPair(src, tgt, 60.0, false, 3.0, 50.0);
+    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0, "spectral: 50 Hz key ducks a 60 Hz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    r = runPair(src, tgt, 3000.0, false, 3.0, 50.0);
+    check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 0.5, "spectral: 50 Hz key leaves a 3 kHz target alone", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    r = runPair(src, tgt, 3000.0, false, 3.0, 3000.0);
+    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0, "spectral: 3 kHz key ducks a 3 kHz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    r = runPair(src, tgt, 60.0, false, 3.0, 3000.0);
+    check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 0.5, "spectral: 3 kHz key leaves a 60 Hz target alone", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    tgt.e->setParameter(tgt.e, kLow, logNorm(30.0f, 20.0f, 20000.0f));
+    tgt.e->setParameter(tgt.e, kHigh, logNorm(200.0f, 20.0f, 20000.0f));
 
     // 4. host processes the target first
     r = runPair(src, tgt, 100.0, true);

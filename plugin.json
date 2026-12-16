@@ -40,7 +40,7 @@
   ],
   "file32": "VST/ducker-pro-arm32.so",
   "file64": "VST/ducker-pro-arm64.so",
-  "description": "Band-limited spacer/ducker: a Source instance on the key track ducks only the Low..High band of every Target instance on the same link.",
+  "description": "Spectral spacer/ducker: a Source instance on the key track ducks every Target instance on the same link band by band (12 bands), only where the key has energy and only inside Low..High.",
   "author": "Moo",
   "url": "",
   "license": "MIT"

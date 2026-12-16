@@ -16,19 +16,20 @@
 // buffer of link 1..8; the Target instance with the same Link number reads it
 // and uses it as the sidechain. Several pairs can run at once on different links.
 //
-// Target signal flow (one band, a dynamic EQ that only cuts):
+// Target signal flow (spectral: the cut follows the SHAPE of the key's spectrum):
 //
-//   key (from the link) -> HP@Low -> LP@High -> envelope (Attack/Release)
-//                       -> dB over Threshold x Amount, limited to Max Cut = gain reduction
+//   key (from the link) -> 12-band filter bank -> one envelope per band (Attack/Release)
+//                       -> per band: dB over Threshold x Amount, limited to Max Cut,
+//                          x how much of the band lies inside Low..High        = that band's cut
 //
-//   own input -> LR4 crossover @Low  -> LOW  ---------------- allpass@High --+
-//                                   -> REST -> LR4 @High -> MID x reduction -+-> Output
-//                                                        -> HIGH -----------+
+//   own input -> 12-band Linkwitz-Riley filter bank (phase compensated) -> band b x its gain -> sum -> Output
 //
-// Linkwitz-Riley crossovers sum back flat, so with no reduction the Target is
-// transparent (only a gentle phase shift). With reduction only the Low..High
-// band of the target is pushed down, exactly where the key sound lives.
-//
+// Each band (5/6 octave) is ducked only by the key's energy IN THAT BAND: a low
+// kick cuts the lows of the bass and leaves its highs alone even when Low..High
+// covers everything, because a kick has no highs. The bank sums back flat, so
+// with no cut the Target is transparent (only a gentle phase shift); outside
+// Low..High nothing is ever cut.
+
 // Visual feedback on the MPC screen: the band is drawn by pictures that follow
 // Low and High; "Key Level", "Reduction" and "Status" are read-only meter
 // parameters the plugin updates itself 25 times a second (switch "Meters" Off
@@ -51,6 +52,7 @@
 #include "dsp/math.h"
 #include "dsp/biquad.h"
 #include "spectrum.h"
+#include "bandbank.h"
 
 #include <algorithm>
 #include <atomic>
@@ -125,24 +127,6 @@ struct Link
 
 Link g_links[kNumLinks];
 
-// Linkwitz-Riley 4th order = two identical Butterworth biquads in series.
-struct LR4
-{
-    Biquad a, b;
-    void setCoeffs(const BiquadCoeffs& c) { a.setCoeffs(c); b.setCoeffs(c); }
-    float process(float x) { return b.process(a.process(x)); }
-    void reset() { a.reset(); b.reset(); }
-};
-
-// One channel of the 3-band split.
-struct Splitter
-{
-    LR4 lowLP, lowHP, highLP, highHP;
-    Biquad lowAP;   // keeps the low band in phase with mid + high
-
-    void reset() { lowLP.reset(); lowHP.reset(); highLP.reset(); highHP.reset(); lowAP.reset(); }
-};
-
 } // namespace
 
 class DuckerPro : public mpc::Plugin
@@ -192,6 +176,9 @@ public:
             }
         if (numParams() != kNumParams) mpc::log("DuckerPro: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
+        bank_.prepare(44100.0, true);
+        keyBank_.prepare(44100.0, false);
+        for (int b = 0; b < kBands; ++b) bandGain_[b] = 1.0f;
         ringIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         ringOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         snapKey_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
@@ -227,7 +214,9 @@ public:
     void prepare(double sampleRate, int /*maxBlockSize*/) override
     {
         sampleRate_ = sampleRate;
-        lowHz_ = -1.0f; highHz_ = -1.0f;   // force coefficient update
+        lowHz_ = -1.0f; highHz_ = -1.0f; coefLow_ = coefHigh_ = -1.0f;   // force a weight update
+        bank_.prepare(sampleRate, true);      // the target (L+R): bands must add up flat
+        keyBank_.prepare(sampleRate, false);  // the key: only band levels are needed
         meterInterval_ = (int)(sampleRate / kMeterRate);
         analyzer_.prepare(sampleRate);
         ringIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
@@ -242,10 +231,9 @@ public:
         // The SDK calls reset() on the audio thread after a program change or a state load. Its setProgram() sets
         // the values but does not tell the host, so the knobs on screen would stay where they were: tell it here.
         notifyKnobsPending_ = true;
-        for (Splitter& s : split_) s.reset();
-        keyHP_.reset(); keyLP_.reset();
-        env_ = 0.0f;
-        gain_ = 1.0f;
+        bank_.reset();
+        keyBank_.reset();
+        for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; }
         outGain_ = dbToGain(get(kOutput));
         lastSeenPos_ = 0xFFFFFFFFu;
         staleSamples_ = 1 << 30;
@@ -352,7 +340,7 @@ private:
     // ---------------------------------------------------------------- Target
     void processTarget(Link& L, const float* inL, const float* inR, float* outL, float* outR, int n, float outStep)
     {
-        updateCoefficients();
+        updateBand();
 
         // Is a Source feeding this link? Its write position must keep moving.
         const void* owner = L.owner.load(std::memory_order_acquire);
@@ -370,50 +358,92 @@ private:
         const int listen = getInt(kListen);
 
         float keyPeak = 0.0f, grMax = 0.0f;
-        constexpr int kChunk = 16;   // gain is computed in dB every 16 samples and ramped in between
+        constexpr int kChunk = 32;   // the band gains are computed in dB every 32 samples (0.7 ms) and ramped in between
+        static_assert(kChunk <= KeyBank::kMaxChunk && kChunk <= TargetBank::kMaxChunk, "chunk too long for the filter bank");
         for (int c0 = 0; c0 < n; c0 += kChunk)
         {
-            const int c1 = std::min(n, c0 + kChunk);
-            float keyBuf[kChunk];
-            for (int i = c0; i < c1; ++i)
+            const int m = std::min(n, c0 + kChunk) - c0;
+            KeyBank::Buffers keyIn;
+            float* key = keyIn[0];                // raw key
+            float keyBand[kChunk];                // key inside Low..High (for the meter and Listen Key)
+            if (linked)
             {
-                const float k = linked ? L.ring[(start + (uint32_t)i) & kRingMask] : 0.0f;
-                const float kb = keyLP_.process(keyHP_.process(k));
-                keyBuf[i - c0] = kb;
-                const float a = std::fabs(kb);
-                keyPeak = std::fmax(keyPeak, a);
-                env_ += (a > env_ ? att : rel) * (a - env_);
+                for (int i = 0; i < m; ++i) key[i] = L.ring[(start + (uint32_t)(c0 + i)) & kRingMask];
+                keyBank_.split(keyIn, m, keyBands_);
+                keyIdle_ = false;
             }
-            env_ = flushDenormal(env_);
-
-            const float envDb = gainToDb(env_, -120.0f);
-            const float grDb = mpc::clamp((envDb - thresh) * amount, 0.0f, maxCut);
-            grMax = std::fmax(grMax, grDb);
-            const float gTarget = dbToGain(-grDb);
-            const float gStep = (gTarget - gain_) / (float)(c1 - c0);
-
-            for (int i = c0; i < c1; ++i)
+            else
             {
-                gain_ += gStep;
-                outGain_ += outStep;
-                const float x[2] = { inL[i], inR[i] };
-                float y[2];
+                for (int i = 0; i < m; ++i) key[i] = 0.0f;
+                if (!keyIdle_) { keyBank_.reset(); keyIdle_ = true; }   // no key: skip the analysis
+                for (int b = 0; b < kBands; ++b) for (int i = 0; i < m; ++i) keyBands_[b][0][i] = 0.0f;
+            }
+
+            // One envelope and one cut per band: the cut follows the shape of the key's spectrum.
+            float gStart[kBands], gStep[kBands];
+            for (int i = 0; i < m; ++i) keyBand[i] = 0.0f;
+            for (int b = 0; b < kBands; ++b)
+            {
+                float e = bandEnv_[b];
+                const float w = weight_[b];
+                if (w <= 0.0f) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; gStart[b] = 1.0f; gStep[b] = 0.0f; continue; }   // outside Low..High
+                for (int i = 0; i < m; ++i)
+                {
+                    const float x = keyBands_[b][0][i];
+                    const float a = std::fabs(x);
+                    e += (a > e ? att : rel) * (a - e);
+                    keyBand[i] += w * x;
+                }
+                bandEnv_[b] = e = flushDenormal(e);
+                float gr = 0.0f;
+                if (w > 0.0f) gr = w * mpc::clamp((gainToDb(e, -120.0f) - thresh) * amount, 0.0f, maxCut);
+                grMax = std::fmax(grMax, gr);
+                gStart[b] = bandGain_[b];
+                gStep[b] = (dbToGain(-gr) - gStart[b]) / (float)m;
+                bandGain_[b] = gStart[b] + gStep[b] * (float)m;
+            }
+            // KEY meter: the key inside Low..High, but never more than the raw key, so it drops the moment the key
+            // stops (the band filters ring on for a few ms after it; the meter should not).
+            float rawPk = 0.0f, bandPk = 0.0f;
+            for (int i = 0; i < m; ++i) { rawPk = std::fmax(rawPk, std::fabs(key[i])); bandPk = std::fmax(bandPk, std::fabs(keyBand[i])); }
+            keyPeak = std::fmax(keyPeak, std::fmin(rawPk, bandPk));
+
+            TargetBank::Buffers x;
+            for (int i = 0; i < m; ++i) { x[0][i] = inL[c0 + i]; x[1][i] = inR[c0 + i]; }
+            bank_.split(x, m, bands_);   // the bands inside Low..High only
+            // Output = all bands, each times its gain. The bands outside Low..High have gain 1 and are not computed:
+            // together with the active bands they add up to allpassTotal(input), so
+            //   output = allpassTotal(input) + sum over active bands of (gain - 1) x band.
+            // Listen Band: only the active bands, each times weight x gain.
+            const bool solo = listen == kListenBand;
+            float y[2][kChunk] = {};
+            if (!solo)
+            {
+                bank_.allpassTotal(x, m);
+                for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = x[ch][i];
+            }
+            for (int b = 0; b < kBands; ++b)
+            {
+                if (!bank_.bandOn(b)) continue;
+                const float wb = solo ? weight_[b] : 1.0f;
+                const float g0 = wb * gStart[b] - (solo ? 0.0f : 1.0f), gs = wb * gStep[b];
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    Splitter& s = split_[ch];
-                    const float low  = s.lowAP.process(s.lowLP.process(x[ch]));
-                    const float rest = s.lowHP.process(x[ch]);
-                    const float mid  = s.highLP.process(rest);
-                    const float high = s.highHP.process(rest);
-                    if (listen == kListenBand)     y[ch] = mid * gain_;
-                    else if (listen == kListenKey) y[ch] = keyBuf[i - c0];
-                    else                           y[ch] = low + mid * gain_ + high;
+                    const float* band = bands_[b][ch];
+                    float g = g0;
+                    for (int i = 0; i < m; ++i) { g += gs; y[ch][i] += g * band[i]; }
                 }
-                outL[i] = y[0] * outGain_;
-                outR[i] = y[1] * outGain_;
-                const uint32_t rp = (ringPos_ + (uint32_t)i) & kSpecMask;
-                ringIn_[rp] = 0.5f * (x[0] + x[1]);
-                ringOut_[rp] = 0.5f * (outL[i] + outR[i]);
+            }
+            if (listen == kListenKey) for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = keyBand[i];
+            for (int i = 0; i < m; ++i)
+            {
+                outGain_ += outStep;
+                const int k = c0 + i;
+                const uint32_t rp = (ringPos_ + (uint32_t)k) & kSpecMask;
+                ringIn_[rp] = 0.5f * (inL[k] + inR[k]);   // before writing the output: the host may process in place
+                outL[k] = y[0][i] * outGain_;
+                outR[k] = y[1][i] * outGain_;
+                ringOut_[rp] = 0.5f * (outL[k] + outR[k]);
             }
         }
         ringPos_ += (uint32_t)n;
@@ -421,8 +451,8 @@ private:
         spectrumStep(linked ? &L : nullptr, false);
     }
 
-    // Recompute filters when Low/High move (glided per block so sweeps do not click).
-    void updateCoefficients()
+    // Low/High (glided per block so sweeps do not click) -> how much of each band lies inside Low..High (0..1).
+    void updateBand()
     {
         const float sr = (float)sampleRate_;
         float lo = mpc::clamp(get(kLow), 20.0f, 0.45f * sr);
@@ -441,19 +471,16 @@ private:
         if (lowHz_ == coefLow_ && highHz_ == coefHigh_) return;
         coefLow_ = lowHz_; coefHigh_ = highHz_;
 
-        const BiquadCoeffs lp1 = BiquadCoeffs::lowpass(sampleRate_, lowHz_);
-        const BiquadCoeffs hp1 = BiquadCoeffs::highpass(sampleRate_, lowHz_);
-        const BiquadCoeffs lp2 = BiquadCoeffs::lowpass(sampleRate_, highHz_);
-        const BiquadCoeffs hp2 = BiquadCoeffs::highpass(sampleRate_, highHz_);
-        const BiquadCoeffs ap2 = BiquadCoeffs::allpass(sampleRate_, highHz_);
-        for (Splitter& s : split_)
+        const float l0 = std::log(lowHz_), l1 = std::log(highHz_);
+        for (int b = 0; b < kBands; ++b)
         {
-            s.lowLP.setCoeffs(lp1); s.lowHP.setCoeffs(hp1);
-            s.highLP.setCoeffs(lp2); s.highHP.setCoeffs(hp2);
-            s.lowAP.setCoeffs(ap2);
+            float e0 = std::log(TargetBank::edge(b)), e1 = std::log(TargetBank::edge(b + 1));
+            if (b == 0) e0 = std::log(10.0f);                  // the outer bands also hold what lies beyond 20 Hz / 20 kHz
+            if (b == kBands - 1) e1 = std::log(30000.0f);
+            weight_[b] = mpc::clamp((std::fmin(e1, l1) - std::fmax(e0, l0)) / (e1 - e0), 0.0f, 1.0f);
         }
-        keyHP_.setCoeffs(hp1);
-        keyLP_.setCoeffs(lp2);
+        bank_.setActive(weight_);      // compute only the bands inside Low..High
+        keyBank_.setActive(weight_);
     }
 
     // Meters: collect peaks for ~1/15 s, then publish them as parameter values the
@@ -580,10 +607,17 @@ private:
     }
 
     double sampleRate_ = 44100.0;
-    Splitter split_[2];
-    Biquad keyHP_, keyLP_;
+    using TargetBank = moo::BandBank<2>;
+    using KeyBank = moo::BandBank<1>;
+    static constexpr int kBands = TargetBank::kBands;
+    TargetBank bank_;                        // the target, L and R (phase compensated)
+    KeyBank keyBank_;                        // the key (mono)
+    bool keyIdle_ = false;
+    TargetBank::Buffers bands_[kBands] = {};  // scratch: the target's bands
+    KeyBank::Buffers keyBands_[kBands] = {};
+    float bandEnv_[kBands] = {}, bandGain_[kBands] = {}, weight_[kBands] = {};
     float lowHz_ = -1.0f, highHz_ = -1.0f, coefLow_ = -1.0f, coefHigh_ = -1.0f;
-    float env_ = 0.0f, gain_ = 1.0f, outGain_ = 1.0f;
+    float outGain_ = 1.0f;
 
     int lastMode_ = -1, lastLink_ = -1;
     uint32_t lastSeenPos_ = 0xFFFFFFFFu;
