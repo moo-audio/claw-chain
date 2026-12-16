@@ -4,7 +4,8 @@ The drawings are in art-src/cat (white background). This file cuts them out and 
 main page shows; art.py calls it. Frames follow the read-only parameter Duck (0..31), which the plugin sets from
 the gain reduction relative to Max Cut, so the cat moves with the signal and with Attack / Release.
 
-Target (punch):  0-2 idle, 3-9 starting attack, 10-15 starting attack (max), 16-23 attack, 24-31 attack (max).
+Target (punch):  0-15 idle and winding up (cut 0..half of Max Cut); 16-23 attack and 24-31 attack (max), each
+                 over the upper half of the cut: the plugin alternates the two on strong hits.
                  Inside each pose the cat leans by degrees; when the paw lands the speaker jolts, its cone dents and
                  sound waves fly off it, stronger the deeper the cut.
 Source (groove): the cat sits idle and nods with the key; the speaker pumps with the key level.
@@ -177,22 +178,24 @@ class Stage:
 
     # ---- frames ------------------------------------------------------------------------------------------------
     def punch(self, i, n=32):
-        """Target, frame i of n (0 = no cut, n-1 = cut at Max Cut)."""
+        """Target, frame i of 32. The plugin picks the frame (see the Duck parameter in the plugin):
+             0..15  the cut from 0 to half of Max Cut: idle, winding up, winding up more
+            16..23  attack, the cut from half to all of Max Cut
+            24..31  attack (max), the same depths: strong hits take turns between the two"""
         img = Image.new("RGBA", (self.w * self.ss, self.h * self.ss), (0, 0, 0, 0))
-        t = i / (n - 1)
-        # pose ranges (in 0..1 of the cut) and the progress inside the pose
-        ranges = [(0.0, 0.07), (0.07, 0.30), (0.30, 0.50), (0.50, 0.75), (0.75, 1.0001)]
-        pose = next(k for k, (a, b) in enumerate(ranges) if a <= t < b)
-        a, b = ranges[pose]
-        u = (t - a) / (b - a) if b > a else 0.0
         hit = 0.0
-        if pose == 0:
-            lean = 0.0
-        elif pose in (1, 2):                                   # winding up: lean back more and more
-            lean = -2.0 - 3.0 * u - (3.0 if pose == 2 else 0.0)
-        else:                                                  # punching: lean into it
-            hit = (0.45 + 0.55 * u) if pose == 3 else 1.0
-            lean = 2.0 + 3.0 * u + (2.0 if pose == 4 else 0.0)
+        if i < 16:
+            t = i / 15 * 0.5
+            ranges = [(0.0, 0.07), (0.07, 0.30), (0.30, 0.5001)]
+            pose = next(k for k, (a, b) in enumerate(ranges) if a <= t < b)
+            a, b = ranges[pose]
+            u = (t - a) / (b - a)
+            lean = 0.0 if pose == 0 else -2.0 - 3.0 * u - (3.0 if pose == 2 else 0.0)   # winding up: lean back
+        else:
+            pose = 3 if i < 24 else 4
+            u = ((i - 16) % 8) / 7                              # how deep inside the upper half of the cut
+            hit = (0.45 + 0.55 * u) if pose == 3 else (0.65 + 0.35 * u)
+            lean = 2.0 + 3.0 * u + (2.0 if pose == 4 else 0.0)  # punching: lean into it
         ss = self.ss
         if hit:
             push = (3 + 5 * hit) * ss

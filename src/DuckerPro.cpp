@@ -550,11 +550,27 @@ private:
         publish(kKeyLevel, keyDb, 1.0f / 48.0f);
         publish(kReduction, gr, 1.0f / 48.0f);
         publish(kStatus, (float)status, 0.01f);
-        const float maxCut = get(kMaxCut);
-        const float duck = getInt(kMode) == kModeSource ? (keyDb - kMeterFloorDb) / -kMeterFloorDb
-                                                        : (maxCut > 0.1f ? gr / maxCut : 0.0f);
-        publishStep(kDuck, (int)std::lround(mpc::clamp(duck, 0.0f, 1.0f) * (float)(kDuckFrames - 1)));
+        publishStep(kDuck, duckFrame(keyDb, gr));
         if (getInt(kMeters) == 1 && analyzer_.ready() && specStage_ == 0) specStage_ = 1;   // start a spectrum update
+    }
+
+    // The cat's frame (see cat.py). Source: the key level, 0..31. Target: d = cut / Max Cut. Below half, frames
+    // 0..15 (idle, winding up). From half up the cat punches, at 8 depths, and strong hits take turns between the
+    // two punch pictures: 16..23 attack, 24..31 attack (max). A hit is new once the cut has fallen below 45% since
+    // the last one, so one long hit keeps its picture.
+    int duckFrame(float keyDb, float gr)
+    {
+        if (getInt(kMode) == kModeSource)
+            return (int)std::lround(mpc::clamp((keyDb - kMeterFloorDb) / -kMeterFloorDb, 0.0f, 1.0f) * (float)(kDuckFrames - 1));
+        const float maxCut = get(kMaxCut);
+        const float d = maxCut > 0.1f ? mpc::clamp(gr / maxCut, 0.0f, 1.0f) : 0.0f;
+        if (d < 0.5f)
+        {
+            if (d < 0.45f) duckArmed_ = true;
+            return (int)std::lround(d / 0.5f * 15.0f);
+        }
+        if (duckArmed_) { duckMax_ = !duckMax_; duckArmed_ = false; }
+        return (duckMax_ ? 24 : 16) + (int)std::lround((d - 0.5f) / 0.5f * 7.0f);
     }
 
     // Spectrum, kMeterRate times a second. The newest kN samples of the key, the input and the output are copied
@@ -687,6 +703,7 @@ private:
     std::vector<float> snapKey_, snapIn_, snapOut_;   // the three signals, copied at the same moment
     int specStage_ = 0;
     bool notifyKnobsPending_ = false;
+    bool duckArmed_ = true, duckMax_ = true;     // the cat: ready for a new hit; the last hit's picture was max
     float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};
 
     int meterInterval_ = 2940, meterCount_ = 0;

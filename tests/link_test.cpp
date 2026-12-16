@@ -13,8 +13,10 @@
 
 #include "mpc_vst2_abi.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #if defined(_WIN32)
@@ -225,6 +227,40 @@ int main(int argc, char** argv)
     check(std::fabs(db(r.rmsKeyOn) - ref) < 0.5, "source removed: target back to unity", db(r.rmsKeyOn), db(r.rmsKeyOff));
     idle.close();
     tgt.close();
+
+    // 8. the cat: strong hits take turns between the two punch pictures (frames 16..23 and 24..31)
+    {
+        Inst s8, t8; s8.open(entry); t8.open(entry);
+        s8.e->setParameter(s8.e, kMode, 1.0f);
+        s8.e->setParameter(s8.e, kLink, 3.0f / 7.0f); t8.e->setParameter(t8.e, kLink, 3.0f / 7.0f);   // link 4
+        int lastKind = -1, hits = 0, turns = 0, prev = 0, lowest = 0;
+        for (long frame = 0; frame < (long)(4.0 * kSr); frame += kBlock)
+        {
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const double t = (frame + i) / kSr;
+                s8.l[i] = s8.r[i] = keyOn(t) ? (float)(0.8 * std::sin(2 * kPi * 100.0 * t)) : 0.0f;
+                t8.l[i] = t8.r[i] = (float)(0.5 * std::sin(2 * kPi * 100.0 * t));
+            }
+            s8.run(); t8.run();
+            const int f = (int)std::lround(t8.e->getParameter(t8.e, 111) * 31);
+            // a new punch: the picture goes up into 16..31 after the cut was below 45% of Max Cut (frame <= 13)
+            if (f >= 16 && prev < 16 && lowest <= 13)
+            {
+                const int kind = f < 24 ? 0 : 1;
+                ++hits;
+                if (lastKind >= 0 && kind != lastKind) ++turns;
+                lastKind = kind;
+                lowest = 99;
+            }
+            if (f < 16) lowest = std::min(lowest, f);
+            prev = f;
+        }
+        const bool ok = hits >= 6 && turns == hits - 1;
+        std::printf("%s  %-58s %d hits, %d changes of picture\n", ok ? "PASS" : "FAIL", "cat: hits alternate attack / attack (max)", hits, turns);
+        if (!ok) ++fails;
+        s8.close(); t8.close();
+    }
 
     // 7. Low and High stop at each other (High >= 1.26 x Low): the knob that was turned is held back
     {
