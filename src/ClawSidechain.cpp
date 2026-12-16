@@ -99,18 +99,20 @@ enum ParamIndex
                                                            //   + 32 (lit bar); outside it the level as it is (grey bar)
     kDuck     = kSpecOut0 + moo::SpectrumAnalyzer::kBands, // the mascot on the main page: 0..31 (read-only)
     // Edge FX (page FX, Target only): colour the edge of the ducked range, as hard as it is ducked.
-    kFx,           // Off / Drive / Bloom / Ring
+    kFx,           // Off / Drive / Bloom / Ring / Crush
     kFxEdge,       // Inner (the edge nearer the middle of the spectrum) / Both / Zone (the whole Low..High)
     kFxDrive,      // %, how strong the effect gets
     kFxFollow,     // %, how much it follows the cut: 0 always on, 100 only while the key cuts
     kFxMix,        // %, how much of it is added
     kFxGlow,       // meter: 0..31, how strong the effect is right now (read-only)
+    kFxTiming,     // Hit (the effect swells with the cut) / Release (it swells as the cut lets go: "Release Swell")
     kNumParams
 };
 
 enum Mode   { kModeTarget = 0, kModeKey = 1 };   // "Key" was called "Source" (same index, projects keep it)
 enum Listen { kListenFull = 0, kListenBand = 1 };
-enum FxType { kFxOff = 0, kFxDriveT = 1, kFxBloom = 2, kFxRing = 3 };
+enum FxType { kFxOff = 0, kFxDriveT = 1, kFxBloom = 2, kFxRing = 3, kFxCrush = 4 };
+enum FxTiming { kTimingHit = 0, kTimingRelease = 1 };
 enum FxEdge { kEdgeInner = 0, kEdgeBoth = 1, kEdgeZone = 2 };
 enum Status { kStatusNoSource = 0, kStatusLinked = 1, kStatusSending = 2, kStatusBusy = 3 };
 
@@ -221,12 +223,13 @@ public:
         // the hardest punch at Max Cut. Source: how hard it grooves = the key level. 32 steps = the 32 frames of its picture.
         addParam(intParam("duck", "Cat",   /* id stays "duck" */ 0, kDuckFrames - 1, 0));
         // Edge FX (appended). Not part of the programs: a preset does not switch the effect on or off.
-        addParam(choiceParam("fx",      "FX",     {"Off", "Drive", "Bloom", "Ring"}, kFxOff));
+        addParam(choiceParam("fx",      "FX",     {"Off", "Drive", "Bloom", "Ring", "Crush"}, kFxOff));
         addParam(choiceParam("fxedge",  "Edge",   {"Inner", "Both", "Zone"}, kEdgeInner));
         addParam(floatParam("fxdrive",  "Drive",  0.0f, 100.0f, 50.0f, "", 0));
         addParam(floatParam("fxfollow", "Follow", 0.0f, 100.0f, 100.0f, "", 0));
         addParam(floatParam("fxmix",    "Mix",    0.0f, 100.0f, 50.0f, "", 0));
         addParam(intParam("fxglow",     "FX Glow", 0, kFxGlowSteps - 1, 0));
+        addParam(choiceParam("fxtime",  "Timing", {"Hit", "Release"}, kTimingHit));
         if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
@@ -314,6 +317,7 @@ public:
             notifyKnobsPending_ = false;
             for (int i = 0; i <= kMeters; ++i) notifyHostParameterChanged(i);   // the user-facing parameters
             for (int i = kFx; i <= kFxMix; ++i) notifyHostParameterChanged(i);
+            notifyHostParameterChanged(kFxTiming);
             requestDisplayUpdate();
         }
         holdBandOrder();
@@ -558,9 +562,12 @@ private:
     // Each group's intensity I (0..1) = Drive x ((1 - Follow) + Follow x its cut / kFxFullCutDb), ramped per chunk.
     //   Drive: the edge's own sound (uncut), level-normalised, through a soft saturator that grows harder with I, added
     //          back: the edge grits and thickens on each hit.
-    //   Bloom: what the cut takes away (all of Low..High), folded into harmonics, high-passed at the inner edge: the
-    //          ducked sound comes back as overtones above it, so it changes colour instead of only getting quieter.
+    //   Bloom: the ducked range (all of Low..High), folded into harmonics, high-passed at the inner edge, as strong as
+    //          it is ducked: the ducked sound comes back as overtones above it, so it changes colour, not just level.
     //   Ring:  the edge times a sine at its edge frequency, which glides up to 1.618 x on a hit: bell-like sidebands.
+    //   Crush: the edge, level-normalised, held and quantised: down to ~2 bits and 1/30 of the rate at full intensity.
+    // Timing Release ("Release Swell"): the cut is replaced by how much it has let go of its recent peak, so the
+    // effect blooms as the band comes back after a hit, not on the hit.
     // The added signal is Mix x I x the effect (Drive and Ring +6 dB, so they stand out over the edge).
     struct FxSetup
     {
@@ -569,6 +576,7 @@ private:
         int b0[2] = {}, b1[2] = {};   // band range of each group
         float hz[2] = {};             // its edge frequency (Ring carrier; Bloom's high-pass is hz[0])
         float drive = 0.0f, follow = 0.0f, mix = 0.0f;
+        bool swell = false;
     };
 
     FxSetup fxSetup()
@@ -604,6 +612,7 @@ private:
         f.drive = get(kFxDrive) * 0.01f;
         f.follow = get(kFxFollow) * 0.01f;
         f.mix = get(kFxMix) * 0.01f;
+        f.swell = getInt(kFxTiming) == kTimingRelease;
         if (f.type == kFxBloom && f.hz[0] != fxBloomHz_)
         {
             fxBloomHz_ = f.hz[0];
@@ -623,7 +632,10 @@ private:
             // intensity: the group's deepest cut right now
             float cut = 0.0f;
             for (int b = f.b0[g]; b <= f.b1[g]; ++b) cut = std::fmax(cut, bandCut_[b]);
-            const float c = mpc::clamp(cut / kFxFullCutDb, 0.0f, 1.0f);
+            float c = mpc::clamp(cut / kFxFullCutDb, 0.0f, 1.0f);
+            // the recent peak of the cut follows it up at once and falls with a 250 ms time constant
+            fxPeak_[g] = std::fmax(c, fxPeak_[g] * std::exp(-(float)m / (0.25f * sr)));
+            if (f.swell) c = mpc::clamp(2.0f * (fxPeak_[g] - c), 0.0f, 1.0f);   // how much it has let go
             const float target = f.drive * ((1.0f - f.follow) + f.follow * c);
             const float i0 = fxLevel_[g], di = (target - i0) / (float)m;
             fxLevel_[g] = target;
@@ -634,8 +646,10 @@ private:
                 for (int i = 0; i < m; ++i)
                 {
                     float v = 0.0f;
-                    if (f.type == kFxBloom)    // what the cut takes away
-                        for (int b = f.b0[g]; b <= f.b1[g]; ++b) v += (1.0f - bandGain_[b]) * weight_[b] * bands_[b][ch][i];
+                    // the bands as they come in (Bloom: all of Low..High, weighted), before the cut: the effect's
+                    // strength comes from the cut (I), its sound from the track, so it works on the hit and on the release
+                    if (f.type == kFxBloom)
+                        for (int b = f.b0[g]; b <= f.b1[g]; ++b) v += weight_[b] * bands_[b][ch][i];
                     else
                         for (int b = f.b0[g]; b <= f.b1[g]; ++b) v += bands_[b][ch][i];
                     src[ch][i] = v;
@@ -666,7 +680,22 @@ private:
                 {
                     const float u = src[ch][i] * inv;            // about -1..1 whatever the level
                     float w;
-                    if (f.type == kFxDriveT)
+                    if (f.type == kFxCrush)
+                    {
+                        // sample-and-hold (rate down to 1/30) and quantise (down to ~2 bits), both by I
+                        if (ch == 0)
+                        {
+                            fxHoldCount_[g] -= 1.0f;
+                            if (fxHoldCount_[g] <= 0.0f) { fxHoldCount_[g] += 1.0f + 29.0f * I * I; fxHold_[g][0] = fxHold_[g][1] = 1e9f; }
+                        }
+                        if (fxHold_[g][ch] > 1e8f)
+                        {
+                            const float steps = std::exp2(10.0f - 8.5f * I);   // 1024 .. ~2.8 levels per unit
+                            fxHold_[g][ch] = std::round(mpc::clamp(u, -1.5f, 1.5f) * steps) / steps;
+                        }
+                        w = fxHold_[g][ch];
+                    }
+                    else if (f.type == kFxDriveT)
                     {
                         const float k = 1.0f + 11.0f * I;
                         const float t = fastTanh(k * u);
@@ -680,7 +709,7 @@ private:
                         w = std::sin(1.5707963f * k * u) + 0.6f * std::fabs(u);
                         w = fxHp_[ch][1].process(fxHp_[ch][0].process(w));
                     }
-                    y[ch][i] += (f.type == kFxDriveT ? 2.0f : 1.0f) * gain * env * w;   // Drive: +6 dB of grit
+                    y[ch][i] += (f.type == kFxDriveT ? 2.0f : f.type == kFxCrush ? 1.5f : 1.0f) * gain * env * w;   // Drive +6 dB, Crush +3.5 dB
                 }
             }
             fxEnv_[g] = flushDenormal(env);
@@ -692,7 +721,8 @@ private:
     {
         for (int g = 0; g < 2; ++g)
         {
-            fxLevel_[g] = fxEnv_[g] = fxPhase_[g] = 0.0f;
+            fxLevel_[g] = fxEnv_[g] = fxPhase_[g] = fxPeak_[g] = fxHoldCount_[g] = 0.0f;
+            fxHold_[g][0] = fxHold_[g][1] = 0.0f;
             fxDc_[g][0] = fxDc_[g][1] = 0.0f;
             fxHp_[g][0].reset(); fxHp_[g][1].reset();
         }
@@ -967,6 +997,8 @@ private:
     float showCut_[kSpecBands] = {};          // the drawn cut zone, dB
     // Edge FX state: per group, its intensity, envelope, Ring phase and DC blockers; Bloom's high-pass per channel.
     float fxLevel_[2] = {}, fxEnv_[2] = {}, fxPhase_[2] = {}, fxDc_[2][2] = {};
+    float fxPeak_[2] = {};                     // the recent peak of each group's cut (Timing Release)
+    float fxHoldCount_[2] = {}, fxHold_[2][2] = {};   // Crush: samples left to hold, the held values
     Biquad fxHp_[2][2];
     float fxBloomHz_ = -1.0f, fxGlowMax_ = 0.0f;
 

@@ -73,7 +73,7 @@ static Measure run(EntryProc entry, float meters, float low, float high, double 
     for (Inst* i : { &src, &tgt }) i->e->setParameter(i->e, kMeters, meters);
     tgt.e->setParameter(tgt.e, kLow, low);
     tgt.e->setParameter(tgt.e, kHigh, high);
-    tgt.e->setParameter(tgt.e, 112, fx);     // Edge FX type (0 Off .. 1 Ring)
+    tgt.e->setParameter(tgt.e, 112, fx);     // Edge FX type (0 Off .. 1 Crush)
     tgt.e->setParameter(tgt.e, 113, edge);   // Edge FX edge (0 Inner .. 1 Zone)
     uint32_t noise = 1;
     const long total = (long)(audioSeconds * kSr);
@@ -129,8 +129,9 @@ int main(int argc, char** argv)
                         best.updatesPerSec);
         }
     // Edge FX on the full range, Meters on: each effect on the inner edge, and Drive over the whole zone (the most work).
-    struct FxCase { const char* name; float fx, edge; } fxCases[] = { { "+ FX Drive, Inner", 1.0f / 3, 0.0f },
-        { "+ FX Bloom (zone)", 2.0f / 3, 0.0f }, { "+ FX Ring, Inner", 1.0f, 0.0f }, { "+ FX Drive, Zone", 1.0f / 3, 1.0f } };
+    struct FxCase { const char* name; float fx, edge; } fxCases[] = { { "+ FX Drive, Inner", 0.25f, 0.0f },
+        { "+ FX Bloom (zone)", 0.5f, 0.0f }, { "+ FX Ring, Inner", 0.75f, 0.0f }, { "+ FX Crush, Inner", 1.0f, 0.0f },
+        { "+ FX Drive, Zone", 0.25f, 1.0f } };
     for (const FxCase& f : fxCases)
     {
         Measure best{ 1e9, 1e9, 0 };

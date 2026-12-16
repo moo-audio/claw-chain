@@ -459,9 +459,10 @@ int main(int argc, char** argv)
     //     b) kick hits: something clearly added during the hits, much less between them; the glow meter lights;
     //     c) Follow 0%: Drive plays between hits too; d) never anything wild (no NaN, peaks stay sane).
     {
-        enum { kFx = 112, kFxEdge = 113, kFxDrive = 114, kFxFollow = 115, kFxMix = 116, kFxGlow = 117 };
-        const char* names[4] = { "Off", "Drive", "Bloom", "Ring" };
-        auto runFx = [&](int type, float follow, bool key, double& onDb, double& offDb, double& glow, double& peak)
+        enum { kFx = 112, kFxEdge = 113, kFxDrive = 114, kFxFollow = 115, kFxMix = 116, kFxGlow = 117, kFxTiming = 118 };
+        const char* names[5] = { "Off", "Drive", "Bloom", "Ring", "Crush" };
+        auto runFx = [&](int type, float follow, bool key, double& onDb, double& offDb, double& glow, double& peak,
+                         bool swell = false, double* afterDb = nullptr)
         {
             Inst ks, plain, fx;
             ks.open(entry); plain.open(entry); fx.open(entry);
@@ -473,11 +474,12 @@ int main(int argc, char** argv)
                 t->e->setParameter(t->e, kLow, 0.0f);
                 t->e->setParameter(t->e, kHigh, logNorm(630.0f, 20.0f, 20000.0f));
             }
-            fx.e->setParameter(fx.e, kFx, type / 3.0f);
+            fx.e->setParameter(fx.e, kFx, type / 4.0f);
+            fx.e->setParameter(fx.e, kFxTiming, swell ? 1.0f : 0.0f);
             fx.e->setParameter(fx.e, kFxDrive, 0.8f);
             fx.e->setParameter(fx.e, kFxFollow, follow);
             fx.e->setParameter(fx.e, kFxMix, 1.0f);
-            double sOn = 0, sOff = 0; long nOn = 0, nOff = 0;
+            double sOn = 0, sOff = 0, sAfter = 0; long nOn = 0, nOff = 0, nAfter = 0;
             glow = 0; peak = 0;
             for (long frame = 0; frame < (long)(3 * kSr); frame += kBlock)
             {
@@ -497,12 +499,14 @@ int main(int argc, char** argv)
                     if (!std::isfinite(fx.l[i])) peak = 1e9;
                     peak = std::max(peak, (double)std::fabs(fx.l[i]));
                     if (ph > 0.01 && ph < 0.12) { sOn += d * d; ++nOn; } else if (ph > 0.40) { sOff += d * d; ++nOff; }
+                    if (ph > 0.15 && ph < 0.35) { sAfter += d * d; ++nAfter; }
                 }
             }
             onDb = db(std::sqrt(sOn / nOn)); offDb = db(std::sqrt(sOff / nOff));
+            if (afterDb) *afterDb = db(std::sqrt(sAfter / nAfter));
             ks.close(); plain.close(); fx.close();
         };
-        for (int type = 1; type <= 3; ++type)
+        for (int type = 1; type <= 4; ++type)
         {
             double on, off, glow, peak;
             runFx(type, 1.0f, false, on, off, glow, peak);
@@ -518,6 +522,19 @@ int main(int argc, char** argv)
             double on, off, glow, peak;
             runFx(1, 0.0f, false, on, off, glow, peak);
             check(on > -30.0 && off > -30.0 && peak < 3.0, "FX Drive, Follow 0%: plays with no key too", on, off);
+        }
+        // e) Timing Release ("Release Swell"): the effect is strongest as the cut lets go (0.15..0.35 s after the
+        //    hit starts), clearly more than during the hit itself; and still nothing with no key.
+        for (int type = 1; type <= 4; ++type)
+        {
+            double on, off, glow, peak, after = -200;
+            char what[80];
+            runFx(type, 1.0f, false, on, off, glow, peak, true, &after);
+            std::snprintf(what, sizeof(what), "FX %s, Release Swell, no key: adds nothing", names[type]);
+            check(on < -80.0 && after < -80.0, what, on, after);
+            runFx(type, 1.0f, true, on, off, glow, peak, true, &after);
+            std::snprintf(what, sizeof(what), "FX %s, Release Swell: after the hit > on it (after/on)", names[type]);
+            check(after > -40.0 && after > on + 6.0 && peak < 3.0, what, after, on);
         }
     }
 

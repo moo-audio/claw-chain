@@ -74,12 +74,12 @@ EAW, EHW = 200, 36                          # attack part, hold part; release ta
 ERW = EW - EAW - EHW
 E_TOP, E_BOT = 30, EH - 8                   # curve from E_BOT (nothing) up to E_TOP (full)
 ENV_FRAMES = 32
-# The right column: KEY / CUT meters (row 1), Amount (row 2 slot), the cat (between the rows), Threshold (row 4 slot).
-KX, KY, KW, KH = 988, 72, 268, 32           # key meter
-CX, CY, CW, CH = 988, 138, 268, 32          # cut meter
-SX, SY, SW, SH = 988, 310, 268, 170         # the cat's stage, between the Amount and Threshold knobs
-DW, DH = SW - 2, SH - 2                     # the cat picture (follows Cat): 266 x 168 x 4 x 32 frames = 5.7 MB
-DX, DY = SX + 1, SY + 1
+# The right column: Threshold (row 1 slot), the KEY / CUT meters under it, the cat's stage (rows 2-4, full size).
+KX, KY, KW, KH = 988, 186, 268, 24          # key meter
+CX, CY, CW, CH = 988, 236, 268, 24          # cut meter
+SX, SY, SW, SH = 988, 266, 268, 342         # the cat's stage
+DW, DH = SW - 2, 340                        # the cat picture (follows Cat), as it always was:
+DX, DY = SX + 1, SY + SH - 1 - DH           #   266 x 340 x 4 x 32 frames = 11.6 MB, under the 12 MB per strip
 TX, TY, TW, TH = 1132, 2, 136, 30           # status, in the monitor's heading row
 # Source view (MAIN, Mode Source): one panel over the monitor, the cat big in the middle, a footer: KEY | a note.
 QX, QY, QW, QH = 322, 0, 958, 628           # the cover, page coordinates (columns 2..4 and their headings)
@@ -155,13 +155,13 @@ def page(path):
 
 
     # meters: captions and scales
-    c.text("KEY", KX, KY - 27, 20, INK, "SemiBold")
-    c.text("-30", KX + KW * 0.5, KY - 27, 20, MUTED, "Regular", "ma")
-    c.text("0 dB", KX + KW, KY - 27, 20, MUTED, "Regular", "ra")
+    c.text("KEY", KX, KY - 24, 18, INK, "SemiBold")
+    c.text("-30", KX + KW * 0.5, KY - 24, 18, MUTED, "Regular", "ma")
+    c.text("0 dB", KX + KW, KY - 24, 18, MUTED, "Regular", "ra")
     c.panel((KX - 2, KY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
-    c.text("CUT", CX, CY - 27, 20, INK, "SemiBold")
-    c.text("24", CX + CW * 0.5, CY - 27, 20, MUTED, "Regular", "ma")
-    c.text("48 dB", CX + CW, CY - 27, 20, MUTED, "Regular", "ra")
+    c.text("CUT", CX, CY - 24, 18, INK, "SemiBold")
+    c.text("24", CX + CW * 0.5, CY - 24, 18, MUTED, "Regular", "ma")
+    c.text("48 dB", CX + CW, CY - 24, 18, MUTED, "Regular", "ra")
     c.panel((CX - 2, CY - 2, CW + 4, CH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.panel((SX, SY, SW, SH), radius=12, fill="ff0f0c12", outline="40ffffff", width=1.5)     # the cat's stage
     c.save(path)
@@ -483,7 +483,7 @@ FGX, FGY, FGW, FGH = 33, 222, 1214, 40      # the glow meter (follows FX Glow): 
 FX_FRAMES = 32
 FX_COVER_Y = 0
 FX_TEXT = {
-    "off":   ("OFF", "No effect. Pick Drive, Bloom or Ring below.",
+    "off":   ("OFF", "No effect. Pick Drive, Bloom, Ring or Crush below.",
               "Each one colours the edge of the ducked range, as hard as the key ducks it."),
     "drive": ("DRIVE", "The edge grits and thickens on every hit.",
               "A soft saturator on the edge band, harder the deeper the cut."),
@@ -491,6 +491,8 @@ FX_TEXT = {
               "The ducked sound is folded into harmonics above the inner edge: it changes colour, not just level."),
     "ring":  ("RING", "The edge rings like a bell on every hit.",
               "Ring modulation at the edge frequency, gliding up as the cut deepens."),
+    "crush": ("CRUSH", "The edge breaks into digital grit on every hit.",
+              "Fewer bits and a lower sample rate on the edge band, the deeper the cut."),
 }
 
 
@@ -512,6 +514,13 @@ def _fx_sketch(c, kind, x, y, w, h):
         for k, hgt in enumerate((44, 30, 20, 13)):
             hx = ex + 20 + k * 26
             c.line([(hx, base), (hx, base - hgt - 20)], PINK, 3.0, glow=2.5)
+    elif kind == "crush":
+        pts, yy = [], top - 4
+        for i in range(9):
+            x0 = ex - 40 + i * 10
+            yy = top - 4 + (-10, 6, -4, 10, -8, 2, 8, -6, 4)[i]
+            pts += [(x0, yy), (x0 + 10, yy)]
+        c.line(pts, PINK, 2.5, glow=3.0)
     elif kind == "ring":
         for d, hgt in ((-26, 26), (26, 26), (-52, 14), (52, 14)):
             c.line([(ex + d, base), (ex + d, base - hgt - 20)], PINK, 3.0, glow=2.5)
@@ -528,11 +537,11 @@ def fx_page(path):
     c.text("GLOW", FGX, FGY - 30, 20, INK, "SemiBold")
     c.text("how strong the effect is right now", FGX + FGW, FGY - 28, 18, MUTED, "Regular", "ra")
     c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=6, fill="ff000000", outline="30ffffff")
-    _row_panel(c, A.row_rect(2, 0, 1, pad=ROW_PAD), "Effect")
-    x, y, w, h = A.row_rect(2, 2, 3, pad=ROW_PAD)
-    c.text("Inner: the edge nearer the middle", x + 6, y + 14, 19, MUTED)
-    c.text("Both: bottom and top edge", x + 6, y + 44, 19, MUTED)
-    c.text("Zone: all of Low..High", x + 6, y + 74, 19, MUTED)
+    _row_panel(c, A.row_rect(2, 0, 2, pad=ROW_PAD), "Effect")
+    x, y, w, h = A.row_rect(2, 3, 3, pad=ROW_PAD)
+    c.text("Edge: Inner / Both / Zone.", x + 6, y + 14, 19, MUTED)
+    c.text("Timing: on the hit, or as", x + 6, y + 44, 19, MUTED)
+    c.text("the cut lets go (swell).", x + 6, y + 70, 19, MUTED)
     _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Amount")
     x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
     c.text("Follow 100%: only while", x + 6, y + 14, 19, MUTED)
@@ -548,6 +557,15 @@ def fx_desc(path, kind):
     c.text(line1, 0, 50, 24, INK)
     c.text(line2, 0, 88, 19, MUTED)
     _fx_sketch(c, kind, w - 330, 0, 330, h)
+    c.save(path)
+
+
+def fx_swell_badge(path):
+    """Shown while Timing is Release: the effect swells as the cut lets go."""
+    w, h = 300, 40
+    c = A.Canvas(w, h)
+    c.panel((1, 1, w - 2, h - 2), radius=19, fill="3aff5c93", outline=PINK, width=1.5)
+    c.text("RELEASE SWELL", w / 2, 8, 20, INK, "SemiBold", "ma")
     c.save(path)
 
 
@@ -610,6 +628,7 @@ def main():
     for kind in FX_TEXT:
         fx_desc(os.path.join(OUT, "fx_%s.png" % kind), kind)
     fx_glow_strip(os.path.join(OUT, "fx_glow.png"))
+    fx_swell_badge(os.path.join(OUT, "fx_swell.png"))
     fx_cover(os.path.join(OUT, "fx_cover.png"))
     for name in sorted(os.listdir(OUT)):
         print("  assets/" + name)

@@ -70,9 +70,9 @@
         {
           "image": "key_strip.png",
           "x": 988,
-          "y": 72,
+          "y": 186,
           "w": 268,
-          "h": 32,
+          "h": 24,
           "param": "Key Level",
           "frames": 25,
           "visibleWhen": {
@@ -83,9 +83,9 @@
         {
           "image": "cut_strip.png",
           "x": 988,
-          "y": 138,
+          "y": 236,
           "w": 268,
-          "h": 32,
+          "h": 24,
           "param": "Reduction",
           "frames": 25,
           "visibleWhen": {
@@ -96,9 +96,9 @@
         {
           "image": "cat_punch.png",
           "x": 989,
-          "y": 311,
+          "y": 267,
           "w": 266,
-          "h": 168,
+          "h": 340,
           "param": "Cat",
           "frames": 32,
           "visibleWhen": {
@@ -122,7 +122,7 @@
           "x": 352,
           "y": 532,
           "w": 268,
-          "h": 32,
+          "h": 24,
           "param": "Key Level",
           "frames": 25,
           "visibleWhen": {
@@ -160,10 +160,17 @@
         },
         "empty",
         "empty",
-        "empty",
         {
-          "param": "Listen",
-          "widget": "switch",
+          "param": "Threshold",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Amount",
+          "widget": "knob",
           "visibleWhen": {
             "param": "Mode",
             "choice": "Target"
@@ -185,14 +192,7 @@
             "choice": "Target"
           }
         },
-        {
-          "param": "Amount",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
+        "empty",
         {
           "param": "Link",
           "widget": "knob"
@@ -220,14 +220,7 @@
             "choice": "Target"
           }
         },
-        {
-          "param": "Threshold",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        }
+        "empty"
       ]
     },
     {
@@ -1199,8 +1192,8 @@
           }
         },
         {
-          "param": "Amount",
-          "widget": "knob",
+          "param": "Listen",
+          "widget": "switch",
           "visibleWhen": {
             "param": "Mode",
             "choice": "Target"
@@ -1261,6 +1254,17 @@
           }
         },
         {
+          "image": "fx_crush.png",
+          "x": 33,
+          "y": 60,
+          "w": 1214,
+          "h": 128,
+          "visibleWhen": {
+            "param": "FX",
+            "choice": "Crush"
+          }
+        },
+        {
           "image": "fx_glow.png",
           "x": 33,
           "y": 222,
@@ -1268,6 +1272,17 @@
           "h": 40,
           "param": "FX Glow",
           "frames": 32
+        },
+        {
+          "image": "fx_swell.png",
+          "x": 560,
+          "y": 62,
+          "w": 300,
+          "h": 40,
+          "visibleWhen": {
+            "param": "Timing",
+            "choice": "Release"
+          }
         },
         {
           "image": "fx_cover.png",
@@ -1292,7 +1307,8 @@
         "empty",
         {
           "param": "FX",
-          "widget": "switch",
+          "widget": "knob",
+          "overlay": "menu",
           "visibleWhen": {
             "param": "Mode",
             "choice": "Target"
@@ -1306,7 +1322,14 @@
             "choice": "Target"
           }
         },
-        "empty",
+        {
+          "param": "Timing",
+          "widget": "switch",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         "empty",
         {
           "param": "Drive",
