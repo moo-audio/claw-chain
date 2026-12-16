@@ -105,7 +105,7 @@ enum Listen { kListenFull = 0, kListenBand = 1 };
 enum Status { kStatusNoSource = 0, kStatusLinked = 1, kStatusSending = 2, kStatusBusy = 3 };
 
 constexpr float kMeterFloorDb  = -60.0f;
-constexpr float kMeterMaxCutDb = 24.0f;
+constexpr float kMeterMaxCutDb = 48.0f;   // Max Cut and the CUT meter: up to 48 dB, the Target all but gone
 
 constexpr int   kSpecBands  = moo::SpectrumAnalyzer::kBands;
 constexpr int   kSpecLevels = 32;         // level steps per band column (0 = nothing drawn)
@@ -114,7 +114,7 @@ constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
 constexpr float  kMinBandRatio = 1.26f;   // High is at least this times Low (1/3 octave)
 constexpr int    kDuckFrames = 32;          // frames of the mascot pictures (punch / groove)
 constexpr float kDepthSpanDb = 18.0f;    // the cut reaches its full depth this far above Threshold
-constexpr float kShapeFloor  = 0.7f;     // every band inside Low..High gets at least 70% of the cut
+constexpr float kShapeFloor  = 0.7f;     // every band inside Low..High gets at least 70% of the cut (more as Amount rises)
 constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 // Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
@@ -123,6 +123,7 @@ constexpr double kMeterRate = 25.0;       // screen updates per second (meters a
 constexpr float kSpecJitterDb = 8.0f;
 constexpr float kSpecSmooth   = 0.25f;
 constexpr float kSpecDropDb   = 22.0f;
+constexpr float kSpecCutFallDb = 10.0f;    // the drawn cut zone lets go at most this much per update
 constexpr float kSpecHyst   = 1.0f;       // a column moves only when the level is this many steps from the shown one
 
 // ---------------------------------------------------------------------------
@@ -267,7 +268,7 @@ public:
         std::fill(ringIn_.begin(), ringIn_.end(), 0.0f);
         std::fill(ringOut_.begin(), ringOut_.end(), 0.0f);
         specStage_ = 0;
-        for (int b = 0; b < kSpecBands; ++b) dbKey_[b] = dbIn_[b] = dbOut_[b] = showKey_[b] = showIn_[b] = showOut_[b] = -200.0f;
+        for (int b = 0; b < kSpecBands; ++b) dbKey_[b] = dbIn_[b] = dbOut_[b] = showKey_[b] = showIn_[b] = showOut_[b] = -200.0f, showCut_[b] = 0.0f;
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -444,7 +445,9 @@ private:
                 if (w <= 0.0f) { bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; gStart[b] = 1.0f; gStep[b] = 0.0f; continue; }
                 // Spectral shape, but never below kShapeFloor: the whole Low..High range makes room (a bass is loud
                 // in its harmonics, above the kick), deepest where the key sounds.
-                const float shape = kShapeFloor + (1.0f - kShapeFloor) *
+                // The floor rises with Amount: at 100% the whole range is cut alike, all the way to Max Cut.
+                const float floor = kShapeFloor + (1.0f - kShapeFloor) * amount * amount;
+                const float shape = floor + (1.0f - floor) *
                                     mpc::clamp(1.0f + (bandDb[b] - loudest) / (2.0f * kShapeHalfDb), 0.0f, 1.0f);
                 const float want = w * maxCut * amount * depth * shape;
                 float gr = bandCut_[b];
@@ -667,8 +670,11 @@ private:
         {
             glide(showKey_[b], dbKey_[b]);
             glide(showIn_[b], dbIn_[b]);
-            glide(showOut_[b], std::fmin(dbOut_[b], dbIn_[b]));
-            if (showOut_[b] > showIn_[b]) showOut_[b] = showIn_[b];
+            // The cut is not smoothed like the levels: a hit's cut lasts a few updates, and smoothing it showed only
+            // a part of it. It shows at once, at full depth, and lets go at kSpecCutFallDb per update.
+            const float cut = std::fmax(0.0f, std::fmax(dbIn_[b], -70.0f) - std::fmax(dbOut_[b], -70.0f));
+            showCut_[b] = cut >= showCut_[b] ? cut : std::fmax(cut, showCut_[b] - kSpecCutFallDb);
+            showOut_[b] = showIn_[b] - showCut_[b];
         }
         for (int b = 0; b < kSpecBands; ++b)
         {
@@ -773,6 +779,7 @@ private:
     bool duckArmed_ = true, duckMax_ = true;     // the cat: ready for a new hit; the last hit's picture was max
     float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};
     float showKey_[kSpecBands], showIn_[kSpecBands], showOut_[kSpecBands];   // after ballistics (see glide)
+    float showCut_[kSpecBands] = {};          // the drawn cut zone, dB
 
     int meterInterval_ = 2940, meterCount_ = 0;
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;

@@ -251,19 +251,46 @@ int main(int argc, char** argv)
     }
 
     // 3a. balance: Amount is the share of Max Cut a key over Threshold takes, about the same for a loud key and one
-    //     18 dB quieter. Max Cut 24 dB, Low..High 20..630 Hz, 100 Hz key and target. The cut is measured against the
+    //     18 dB quieter. Max Cut 24 dB (and 48), Low..High 20..630 Hz, 100 Hz key and target. The cut is measured against the
     //     untouched target (0.5 sine = -9.03 dB rms), not against the release tail.
     {
         Inst sb, tb; sb.open(entry); tb.open(entry);
         sb.e->setParameter(sb.e, kMode, 1.0f);
         sb.e->setParameter(sb.e, kLink, 6.0f / 7.0f); tb.e->setParameter(tb.e, kLink, 6.0f / 7.0f);   // link 7
-        tb.e->setParameter(tb.e, kMaxCut, 1.0f);
+        tb.e->setParameter(tb.e, kMaxCut, 0.5f);   // 24 dB of 0..48
         auto cutAt = [&](double amount, double keyAmp) {
             tb.e->setParameter(tb.e, kAmount, (float)(amount / 100.0));
             const Result r = runPair(sb, tb, 100.0, false, 3.0, 100.0, keyAmp);
             return db(0.5 / std::sqrt(2.0)) - db(r.rmsKeyOn);
         };
         const double loud100 = cutAt(100, 0.8), quiet100 = cutAt(100, 0.1), loud50 = cutAt(50, 0.8), loud20 = cutAt(20, 0.8);
+        // The drawn cut zone matches the real cut: band 8 (92-114 Hz) of the spectrum, In minus Out in 2 dB steps,
+        // at its deepest during the hits, is at least 70% of the measured cut (it used to show a quarter of it).
+        {
+            tb.e->setParameter(tb.e, kAmount, 1.0f);
+            int deepest = 0;
+            for (long frame = 0; frame < (long)(3 * kSr); frame += kBlock)
+            {
+                for (int i = 0; i < kBlock; ++i)
+                {
+                    const double t = (frame + i) / kSr;
+                    sb.l[i] = sb.r[i] = keyOn(t) ? (float)(0.8 * std::sin(2 * kPi * 100.0 * t)) : 0.0f;
+                    tb.l[i] = tb.r[i] = (float)(0.5 * std::sin(2 * kPi * 100.0 * t));
+                }
+                sb.run(); tb.run();
+                const int in8 = (int)std::lround(tb.e->getParameter(tb.e, 47 + 7) * 31);
+                const int out8 = (int)std::lround(tb.e->getParameter(tb.e, 79 + 7) * 63);
+                if (in8 > 0 && out8 >= 32) deepest = std::max(deepest, in8 - (out8 - 32));
+                else if (in8 > 0 && out8 == 0) deepest = std::max(deepest, in8);
+            }
+            const bool ok = deepest * 2.0 >= 0.7 * loud100;
+            std::printf("%s  %-58s drawn %d dB, real %.1f dB\n", ok ? "PASS" : "FAIL", "spectrum: the drawn cut zone is as deep as the cut", deepest * 2, loud100);
+            if (!ok) ++fails;
+        }
+        tb.e->setParameter(tb.e, kMaxCut, 1.0f);   // 48 dB: the Target all but gone
+        const double max48 = cutAt(100, 0.8);
+        std::printf("%s  %-58s %.1f dB\n", max48 > 30.0 ? "PASS" : "FAIL", "balance: Amount 100%, Max Cut 48 dB silences the band", max48);
+        if (max48 <= 30.0) ++fails;
         const bool ok = loud100 > 16.0 && quiet100 > 12.0 && loud50 > 7.0 && loud50 < 14.0 && loud20 < 7.0;
         std::printf("%s  %-58s 100%%: loud %.1f quiet %.1f | 50%% %.1f | 20%% %.1f dB\n", ok ? "PASS" : "FAIL",
                     "balance: Amount 100% presses hard, also a quiet key", loud100, quiet100, loud50, loud20);
@@ -273,10 +300,12 @@ int main(int argc, char** argv)
 
     // 3b. spectral emphasis: the band is the whole range (20 Hz..20 kHz), so all of it makes room, but most where the
     //     key sounds: a 50 Hz key cuts a 60 Hz target deeper than a 3 kHz one, and a 3 kHz key the other way round;
-    //     the far one still gets at least 60% of the near one (shape floor 70%).
+    //     the far one still gets at least 60% of the near one (shape floor 70%, rising with Amount). At Amount 60%.
     tgt.e->setParameter(tgt.e, kLow, 0.0f);
     tgt.e->setParameter(tgt.e, kHigh, 1.0f);
     {
+        const float amountWas = tgt.e->getParameter(tgt.e, kAmount);
+        tgt.e->setParameter(tgt.e, kAmount, 0.6f);   // the emphasis is for Amounts below 100% (at 100% all alike)
         auto cut = [&](double targetHz, double keyHz) {
             const Result rr = runPair(src, tgt, targetHz, false, 3.0, keyHz);
             return db(0.5 / std::sqrt(2.0)) - db(rr.rmsKeyOn);
@@ -287,6 +316,7 @@ int main(int argc, char** argv)
               "spectral: 50 Hz key cuts 60 Hz deepest, 3 kHz less (dB)", lowNear, lowFar);
         check(highNear > 6.0 && highFar < highNear - 1.0 && highFar > 0.6 * highNear,
               "spectral: 3 kHz key cuts 3 kHz deepest, 60 Hz less (dB)", highNear, highFar);
+        tgt.e->setParameter(tgt.e, kAmount, amountWas);
     }
     tgt.e->setParameter(tgt.e, kLow, logNorm(30.0f, 20.0f, 20000.0f));
     tgt.e->setParameter(tgt.e, kHigh, logNorm(200.0f, 20.0f, 20000.0f));
