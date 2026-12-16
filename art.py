@@ -122,16 +122,16 @@ def _freq_labels(c, x0, w, y, size, labels):
 
 def page(path):
     """MAIN: the Setup column and the monitor: the band view with Low / High under it, the envelope graph with Attack /
-    Release under it (copies of the CARVE page's knobs, Target only), KEY / CUT meters and the cat."""
+    Release under it (copies of the MONITOR page's knobs, Target only), KEY / CUT meters and the cat."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _column(c, 0, "Setup")
-    _display(c, MON, "Monitor", rule_to=TX - 6)
+    _display(c, MON, "Ducking", rule_to=TX - 6)
     c.line([(966, 52), (966, 598)], "1affffff", 1.0)                   # the meters and the cat, on the right
 
     # band view: a bright line with a soft fill on black; the masks dim what is outside Low..High
     c.text("BAND", BX, BY - 38, 22, INK, "SemiBold")
-    c.text("spectrum and fine-tuning: CARVE  >", BX + BW, BY - 36, 18, MUTED, "Regular", "ra")
+    c.text("watch it work: MONITOR  >", BX + BW, BY - 36, 18, MUTED, "Regular", "ra")
     c.panel((BX - 2, BY - 2, BW + 4, BH + 4), radius=6, fill="ff000000", outline="30ffffff")
     for f in (100, 1000, 10000):
         gx = BX + fx(f)
