@@ -16,6 +16,15 @@
       "background": "page_main.png",
       "art": [
         {
+          "image": "mode_icons.png",
+          "x": 38,
+          "y": 152,
+          "w": 248,
+          "h": 36,
+          "param": "Mode",
+          "frames": 2
+        },
+        {
           "image": "low_strip.png",
           "x": 362,
           "y": 84,
@@ -127,7 +136,7 @@
           "h": 628,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Key"
           }
         },
         {
@@ -140,7 +149,7 @@
           "frames": 25,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Key"
           }
         },
         {
@@ -153,7 +162,7 @@
           "frames": 16,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Key"
           }
         },
         {
@@ -241,7 +250,7 @@
           "h": 628,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Key"
           }
         },
         {
@@ -252,7 +261,7 @@
           "h": 628,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Key"
           }
         },
         {
@@ -289,7 +298,7 @@
           "h": 40,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Key"
           }
         },
         {
@@ -300,7 +309,7 @@
           "h": 32,
           "visibleWhen": {
             "param": "Mode",
-            "choice": "Source"
+            "choice": "Key"
           }
         },
         {

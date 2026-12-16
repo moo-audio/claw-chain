@@ -3,13 +3,13 @@
 **Frequency-range sidechain for Akai MPC, by Moo.** A multiband (12-band) spectral sidechain, trackspacer-style:
 the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set.
 
-Put it on two tracks: the key track (kick, vocal…) in **Source** mode, the track that should make room (bass, pad…)
+Put it on two tracks: the key track (kick, vocal…) in **Key** mode, the track that should make room (bass, pad…)
 in **Target** mode, same **Link** number. The Target is pushed down band by band, only where the key has energy and
 only inside **Low…High**: a low kick carves out the lows of the bass and leaves its highs alone, a vocal carves its
 own range out of the pad. A live spectrum shows what is cut, and a punk cat punches a speaker as hard as it cuts.
 
 - **Sidechain without routing**: the MPC gives insert effects no sidechain input, so two instances talk to each
-  other directly (Link 1–8, one Source can feed several Targets).
+  other directly (Link 1–8, one Key can feed several Targets).
 - **Frequency range control** (Low / High), Amount, Max Cut, Threshold, Attack, Release, Listen Band only.
 - **Gen1 and Gen2**: 32-bit and 64-bit MPCs, MPC 3 desktop, Knob FX on the MPC Sample.
 - **Tested** (v1.0.0, 2026-12-16): MPC Live III (Gen2) standalone, MPC OS 3.11.0; MPC 3 desktop 3.11.0 on Windows.
@@ -32,11 +32,11 @@ and as Knob FX on the MPC Sample.
 
 | Трек | Mode | Что делает |
 |---|---|---|
-| Кик / вокал (ключ) | **Source** | Пропускает свой звук без изменений и отправляет его (моно, с уровнем **Level**) в общий «линк» 1–8 |
-| Бас / пэд (цель) | **Target** | Слушает Source с тем же **Link** и приглушает у себя внутри **Low…High** те частоты, где звучит ключ |
+| Кик / вокал (ключ) | **Key** | Пропускает свой звук без изменений и отправляет его (моно, с уровнем **Level**) в общий «линк» 1–8 |
+| Бас / пэд (цель) | **Target** | Слушает Key с тем же **Link** и приглушает у себя внутри **Low…High** те частоты, где звучит ключ |
 
 Оба инстанса живут в одном процессе MPC и обмениваются звуком через общую память (lock-free кольцевой буфер,
-один писатель — много читателей). Можно держать до 8 независимых пар (Link 1…8), а один Source может давить
+один писатель — много читателей). Можно держать до 8 независимых пар (Link 1…8), а один Key может давить
 сразу несколько Target'ов с тем же Link.
 
 Сигнальная цепь Target — **спектральная**: подавление повторяет форму спектра ключа.
@@ -66,27 +66,28 @@ key (из линка) -> банк из 12 полос -> огибающая в к
 
 ![Target](docs/screenshots/main-target.png)
 
-**MAIN, Target:** колонка **Setup** (Mode, Link, Listen, Level) и монитор: полоса **Band** (подсвечено Low…High —
+**MAIN, Target:** колонка **Setup** (Mode, Link, Listen, Level; под кнопками Mode — иконки режимов: когти по полосе
+частот — Target, его режут; динамик с волнами — Key, он звучит и задаёт ключ) и монитор: полоса **Band** (подсвечено Low…High —
 то, что будет подавляться) с ручками **Low** и **High** под ней, график огибающей (как быстро подавление нарастает и
 отпускает; пунктир — порог Threshold) с ручками **Attack** и **Release** под ним, метры **KEY** и **CUT**, кот и
 статус. Ручки на MAIN — копии тех же параметров, что на CARVE: крутить можно на любой странице. Q-Links на MAIN:
 колонка 1 — Mode, Link, Listen, Level; колонка 2 — Low и Attack; колонка 3 — High и Release.
 
-![Source](docs/screenshots/main-source.png)
+![Key](docs/screenshots/main-key.png)
 
-**MAIN, Source:** ручки Target скрыты, остаются Mode, Link и **Level** — с каким уровнем ключ уходит в Link, то есть насколько сильно он давит
-Target'ы. Громкость самого трека Source не меняет. Справа большой кот, метр **KEY** (ключ так, как его слышат Target'ы)
+**MAIN, Key:** ручки Target скрыты, остаются Mode, Link и **Level** — с каким уровнем ключ уходит в Link, то есть насколько сильно он давит
+Target'ы. Громкость самого трека Key не меняет. Справа большой кот, метр **KEY** (ключ так, как его слышат Target'ы)
 и статус.
 
-**Level** — одна ручка на оба режима: у Target это его выходной уровень, у Source — уровень отправки в Link.
+**Level** — одна ручка на оба режима: у Target это его выходной уровень, у Key — уровень отправки в Link.
 
-- **KEY** — уровень ключа в полосе (в режиме Source — уровень отправки), −60…0 dB.
+- **KEY** — уровень ключа в полосе (в режиме Key — уровень отправки), −60…0 dB.
 - **CUT** — сколько dB срезается прямо сейчас в самой подавленной полосе, 0…24 dB.
-- **Status** — No Source / Linked / Sending / Link Busy, в строке заголовка монитора.
+- **Status** — No Key / Linked / Sending / Link Busy, в строке заголовка монитора.
 - **Кот** — живой индикатор под метрами, справа на мониторе. В **Target** он бьёт лапой по колонке, насколько сильно идёт
   подавление: сидит спокойно без него, замахивается, пока срез меньше половины **Max Cut**, и бьёт, когда
   больше. Сильные удары чередуются: один — просто удар, следующий — с зажмуренными глазами. Движение идёт за огибающей, поэтому учитывает **Attack** и **Release**. От удара колонка
-  отъезжает, диффузор прогибается, летят волны. В **Source** кот кивает в такт ключу, а колонка качает.
+  отъезжает, диффузор прогибается, летят волны. В **Key** кот кивает в такт ключу, а колонка качает.
   Рисунки лежат в `art-src/cat`, анимацию из них собирает `cat.py`.
 
   ![Cat](docs/cat.gif)
@@ -108,9 +109,9 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 - **линейка сверху** — границы полосы Low/High; слева ручки **Band** (Low, High, Amount, Max Cut), справа **Dynamics**
   (Threshold, Attack, Release) и переключатель **Live view** (метры, спектр, кот).
 
-**Source** показывает спектр своего звука (ключа, с уровнем Level) столбиками от бирюзового к мятному — холодные цвета, чтобы его экран нельзя было спутать с тёплыми столбиками Target.
+**Key** показывает спектр своего звука (ключа, с уровнем Level) столбиками от бирюзового к мятному — холодные цвета, чтобы его экран нельзя было спутать с тёплыми столбиками Target.
 
-![Spectrum, Source](docs/screenshots/carve-source.png)
+![Spectrum, Key](docs/screenshots/carve-key.png)
 
 Как это сделано: у плагинов MPC нет своего окна, экран — это JSON и картинки, привязанные к параметрам. Плагин
 25 раз в секунду **в один и тот же момент** копирует последние 1024 сэмпла (23 ms) ключа, своего входа и выхода,
@@ -126,7 +127,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 
 | # | Параметр | Диапазон | Назначение |
 |---|---|---|---|
-| 0 | Level | −24…+12 dB | Target: выходной уровень трека. Source: уровень, с которым ключ уходит в Link (сам трек не меняется). Раньше называлась Output |
+| 0 | Level | −24…+12 dB | Target: выходной уровень трека. Key: уровень, с которым ключ уходит в Link (сам трек не меняется). Раньше называлась Output |
 | 1 | Amount | 0…100 % | Насколько сильно ключ давит цель (dB подавления на dB превышения порога, в каждой полосе) |
 | 2 | Max Cut | 0…24 dB | Максимальная глубина подавления |
 | 3 | Threshold | −60…0 dB | Уровень ключа в полосе, с которого в ней начинается подавление |
@@ -135,8 +136,8 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 | 6 | Attack | 0.5…100 ms | Скорость реакции на ключ |
 | 7 | Release | 10…1000 ms | Скорость восстановления |
 | 8 | Listen | Full track / Band only | Full track — обычная работа; Band only — слышно только то, что внутри Low…High (с подавлением), чтобы выставить диапазон |
-| 9 | Mode | Target / Source | Роль этого инстанса |
-| 10 | Link | 1…8 (шаги) | Номер пары: Source и Target с одним номером связаны |
+| 9 | Mode | Target / Key | Роль этого инстанса (Key раньше назывался Source; проекты открываются как прежде) |
+| 10 | Link | 1…8 (шаги) | Номер пары: Key и Target с одним номером связаны |
 | 11 | Live view | Off / On | На странице CARVE. Обновлять ли метры, спектр и кота (Off — меньше нагрузки, звук не меняется). Раньше называлась Meters |
 | 12–14 | Key Level, Reduction, Status | — | Индикаторы (только чтение) |
 | 15–110 | Key 1…32, In 1…32, Out 1…32 | — | Живой спектр (только чтение; плагин пишет их сам) |
@@ -149,7 +150,7 @@ Hat Hole, Full Pump, Gentle Glue.
 
 ## Быстрый старт на MPC
 
-1. Трек с киком → Insert FX → External Plugins → **Claw Sidechain** → Mode: **Source**, Link 1,
+1. Трек с киком → Insert FX → External Plugins → **Claw Sidechain** → Mode: **Key**, Link 1,
    Level 0 dB (тише — Target'ы давятся меньше).
 2. Трек с басом → тот же плагин → Mode: **Target**, Link 1. Статус должен стать **LINKED**.
 3. Пресет по умолчанию **Kick vs Bass** (Low 20 Гц, High 630 Гц: от самого низа до середины) — бас уступает место кику.
@@ -202,7 +203,7 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 2. Если MPC 3 открыт: **Tools > Rescan 'External' Plugins**. Если закрыт — плагин появится при следующем запуске.
    В desktop переключателя External Plugin Support нет, плагины видны всегда.
 3. Создайте две дорожки: на одной кик/лупа барабанов, на другой бас или пэд.
-4. На первой: Insert → **External Plugins → Claw Sidechain**, Mode **Source**.
+4. На первой: Insert → **External Plugins → Claw Sidechain**, Mode **Key**.
    На второй: тот же плагин, Mode **Target**, Link тот же. Статус → **LINKED**, на CUT видно подавление.
 5. Проверьте Listen: Band only, пресеты, сохранение и повторное открытие проекта.
 6. После пересборки: на Windows загруженную DLL заменить нельзя — закройте проект (или MPC 3),
@@ -221,7 +222,7 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 ## Скриншоты
 
 Все картинки экрана лежат в `docs/screenshots/` (1280 × 628, примерно 2:1, как карточка каталога Open MPC):
-`main-target.png`, `main-source.png`, `carve-target.png`, `carve-source.png`. Их рисует `preview_ui.py` из SDK по
+`main-target.png`, `main-key.png`, `carve-target.png`, `carve-key.png`. Их рисует `preview_ui.py` из SDK по
 настоящим файлам экрана; на картинках спектра — примерные уровни, на MPC столбики живые.
 
 ## Где проверено
@@ -239,9 +240,9 @@ Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверял
 - **В микшере MPC имя обрезано** до «Claw .echain»: MPC показывает около 12 символов имени, отдельного
   короткого имени для слота Insert у плагинов нет (`shortName` работает только на MPC Sample).
 - **Задержка ключа до одного блока** (128 сэмплов по умолчанию ≈ 3 мс): треки обрабатываются по очереди,
-  и если Target обработан раньше Source, он видит ключ предыдущего блока. На слух при Attack ≥ 1 ms незаметно.
-- Один Source на Link. Второй Source с тем же Link показывает **Link Busy** и не отправляет.
-- Если Source удалён или в bypass, Target через ~0.25 с перестаёт давить и показывает **No Source**.
+  и если Target обработан раньше Key, он видит ключ предыдущего блока. На слух при Attack ≥ 1 ms незаметно.
+- Один Key на Link. Второй Key с тем же Link показывает **Link Busy** и не отправляет.
+- Если Key удалён или в bypass, Target через ~0.25 с перестаёт давить и показывает **No Key**.
 - 12 полос по 5/6 октавы (в Trackspacer — 32): форма ключа повторяется с этим разрешением; соседние полосы
   перекрываются, поэтому чистый тон режет и немного соседей.
 - Индикаторы на экране квантованы: полоса — 64 положения на 3 декады, метры — 25 шагов, спектр — 32 полосы × 32 ступени.
@@ -250,7 +251,7 @@ Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверял
 - 96 служебных параметров спектра видны в списках автоматизации MPC; трогать их бессмысленно — плагин сразу
   перезапишет. Если они пишутся в автоматизацию, выключите **Live view** (страница CARVE).
 - CPU: банк фильтров заметно тяжелее одной полосы. Target на десктопе: ~0.9 % ядра при Low…High 20–630 Гц,
-  ~1.5 % на всём диапазоне (плюс анализ ключа, пока Source на связи); узкий Low…High дешевле, Live view Off экономит
+  ~1.5 % на всём диапазоне (плюс анализ ключа, пока Key на связи); узкий Low…High дешевле, Live view Off экономит
   ещё ~0.15 %. На MPC (ARM) это в несколько раз больше: проверьте CPU-метр с вашими инстансами.
 
 ## Лицензия

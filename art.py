@@ -15,7 +15,8 @@ MAIN: the Setup column, and a monitor over the other three columns.
   env_attack/release/threshold.png  32 frames: the envelope graph                      (follow Attack, Release, Threshold)
   key_strip.png      25 frames: the key level meter, -60 .. 0 dB                        (follows Key Level)
   cut_strip.png      25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
-  status_strip.png    4 frames: No Source / Linked / Sending / Link Busy                (follows Status)
+  status_strip.png    4 frames: No Key / Linked / Sending / Link Busy                (follows Status)
+  mode_icons.png      2 frames: Target (claw marks through a band) | Key (a speaker sending waves) (follows Mode)
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
@@ -256,7 +257,7 @@ def meter_strip(path, w, h, col_a, col_b):
 
 def status_strip(path):
     """The status, in the heading row of the display column: a coloured dot and the state."""
-    states = [("NO SOURCE", "ff6a6070"), ("LINKED", KEY_A), ("SENDING", PINK), ("LINK BUSY", CUT_B)]
+    states = [("NO KEY", "ff8a8094"), ("LINKED", KEY_A), ("SENDING", PINK), ("LINK BUSY", CUT_B)]
     frames = []
     for title, col in states:
         c = A.Canvas(TW, TH)
@@ -290,7 +291,7 @@ def source_cover(path):
     is the cat big in the middle and a footer with the KEY meter (the key as sent) and a note."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _display(c, MON, "Source", rule_to=TX - 6)
+    _display(c, MON, "Key", rule_to=TX - 6)
     c.glow(GX2 + GW2 / 2, GY2 + GH2 - 20, 260, "ff3a1830", 0.7)          # a soft spot under the cat
     x, y, w, h = MON
     c.line([(x + 16, 486), (x + w - 16, 486)], "26ffffff", 1.0)            # footer rule
@@ -357,7 +358,7 @@ def carve_cover_left(path):
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     x, y, w, h = A.column_rect(0)
-    c.text("SOURCE", x + 12, 60, 22, PINK, "SemiBold")
+    c.text("KEY", x + 12, 60, 22, PINK, "SemiBold")
     c.text("The spectrum shows", x + 12, 100, 20, MUTED)
     c.text("this track's sound,", x + 12, 128, 20, MUTED)
     c.text("as sent to its Link.", x + 12, 156, 20, MUTED)
@@ -421,7 +422,7 @@ def ruler_source(path):
     """Covers the ruler in Source mode: a Source has no band, it only sends its sound."""
     c = A.Canvas(RW, RH)
     c.rect((0, 0, RW, RH), "ff0b090e")
-    c.text("SOURCE: the key, as sent to its Link", RW / 2, 8, 20, MUTED, "Regular", "ma")
+    c.text("KEY: this track, as sent to its Link", RW / 2, 8, 20, MUTED, "Regular", "ma")
     c.save(path)
 
 
@@ -472,6 +473,36 @@ def key_strip_bands(path):
     A.film_strip(frames, path)
 
 
+MIX, MIY, MIW, MIH = 38, 152, 248, 36       # mode icons, under the Mode switch's two buttons (Target | Key)
+
+
+def _icon_target(c, cx, cy, col):
+    """Target: a band of the spectrum with claw marks through it: this track gets carved."""
+    c.panel((cx - 16, cy - 8, 32, 16), radius=4, fill=A.with_alpha(col, 70), outline=A.with_alpha(col, 200))
+    for dx in (-7, 0, 7):
+        c.line([(cx + dx + 4, cy - 13), (cx + dx - 4, cy + 13)], col, 2.6)
+
+
+def _icon_key(c, cx, cy, col):
+    """Key: a speaker sending waves out: this track is the key the others make room for."""
+    c.polygon([(cx - 14, cy - 5), (cx - 8, cy - 5), (cx - 1, cy - 12), (cx - 1, cy + 12), (cx - 8, cy + 5),
+               (cx - 14, cy + 5)], fill=col)
+    for r in (7, 13):
+        pts = [(cx + 1 + r * math.cos(a), cy + r * math.sin(a)) for a in [(-50 + 10 * i) * math.pi / 180 for i in range(11)]]
+        c.line(pts, col, 2.4)
+
+
+def mode_icons(path):
+    """Two frames (follows Mode): frame 0 Target lit, frame 1 Key lit; the other icon dimmed."""
+    frames = []
+    for mode in (0, 1):
+        c = A.Canvas(MIW, MIH)
+        _icon_target(c, 60, MIH / 2, PINK if mode == 0 else "ff8a8094")
+        _icon_key(c, 188, MIH / 2, KEY_A if mode == 1 else "ff8a8094")
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png", "source_panel.png",
@@ -486,6 +517,7 @@ def main():
     meter_strip(os.path.join(OUT, "key_strip.png"), KW, KH, KEY_A, KEY_B)
     meter_strip(os.path.join(OUT, "cut_strip.png"), CW, CH, CUT_A, CUT_B)
     status_strip(os.path.join(OUT, "status_strip.png"))
+    mode_icons(os.path.join(OUT, "mode_icons.png"))
     cat_strips(os.path.join(OUT, "cat_punch.png"), os.path.join(OUT, "cat_groove.png"))
     env_attack_strip(os.path.join(OUT, "env_attack.png"))
     env_release_strip(os.path.join(OUT, "env_release.png"))

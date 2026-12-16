@@ -87,7 +87,7 @@ enum ParamIndex
     kMeters,       // Off / On: update the read-only meters below
     kKeyLevel,     // meter: dB, key level in the band (Target) or input level (Source)
     kReduction,    // meter: dB of cut right now
-    kStatus,       // meter: No Source / Linked / Sending / Link Busy
+    kStatus,       // meter: No Key / Linked / Sending / Link Busy
     // Spectrum read-outs, 32 bands each, level steps 0..31 (0 = nothing drawn):
     kSpecKey0,                                            // "Key n": Source only, its own sound (green lines)
     kSpecIn0  = kSpecKey0 + moo::SpectrumAnalyzer::kBands, // "In n": Target, inside Low..High only: level BEFORE ducking
@@ -98,7 +98,7 @@ enum ParamIndex
     kNumParams
 };
 
-enum Mode   { kModeTarget = 0, kModeSource = 1 };
+enum Mode   { kModeTarget = 0, kModeKey = 1 };   // "Key" was called "Source" (same index, projects keep it)
 enum Listen { kListenFull = 0, kListenBand = 1 };
 enum Status { kStatusNoSource = 0, kStatusLinked = 1, kStatusSending = 2, kStatusBusy = 3 };
 
@@ -164,7 +164,7 @@ public:
         addParam(logParam  ("release", "Release",    10.0f, 1000.0f, 110.0f, "", 0));
         // Two plain choices (it used to be Off / Band / Key; a saved Key now opens as Band only).
         addParam(choiceParam("listen", "Listen", {"Full track", "Band only"}, kListenFull));
-        addParam(choiceParam("mode",   "Mode",   {"Target", "Source"}, kModeTarget));
+        addParam(choiceParam("mode",   "Mode",   {"Target", "Key"}, kModeTarget));
         // A choice "1".."8", so it steps on the knob, the data wheel and the menu. Same normalized values as the
         // int 1..8 it used to be, so projects keep their link.
         addParam(choiceParam("link",   "Link",   {"1", "2", "3", "4", "5", "6", "7", "8"}, 0));
@@ -172,7 +172,7 @@ public:
         addParam(choiceParam("meters", "Live view", {"Off", "On"}, 1));
         addParam(floatParam("keylvl",  "Key Level", kMeterFloorDb, 0.0f, kMeterFloorDb, "", 1));
         addParam(floatParam("gr",      "Reduction",   0.0f, kMeterMaxCutDb, 0.0f, "", 1));
-        addParam(choiceParam("status", "Status", {"No Source", "Linked", "Sending", "Link Busy"}, kStatusNoSource));
+        addParam(choiceParam("status", "Status", {"No Key", "Linked", "Sending", "Link Busy"}, kStatusNoSource));
         // Spectrum read-outs (appended; the plugin writes them, the screen follows them).
         const char* groups[3][2] = { {"sk", "Key"}, {"si", "In"}, {"so", "Out"} };
         for (int g = 0; g < 3; ++g)
@@ -280,7 +280,7 @@ public:
         const float outTarget = dbToGain(get(kOutput));
         const float outStep = (outTarget - outGain_) / (float)(n > 0 ? n : 1);
 
-        if (mode == kModeSource)
+        if (mode == kModeKey)
         {
             processSource(g_links[link], inL, inR, outL, outR, n, outStep);
             return;
@@ -560,7 +560,7 @@ private:
     // the last one, so one long hit keeps its picture.
     int duckFrame(float keyDb, float gr)
     {
-        if (getInt(kMode) == kModeSource)
+        if (getInt(kMode) == kModeKey)
             return (int)std::lround(mpc::clamp((keyDb - kMeterFloorDb) / -kMeterFloorDb, 0.0f, 1.0f) * (float)(kDuckFrames - 1));
         const float maxCut = get(kMaxCut);
         const float d = maxCut > 0.1f ? mpc::clamp(gr / maxCut, 0.0f, 1.0f) : 0.0f;
