@@ -12,7 +12,8 @@
     "multiband",
     "dynamic-eq",
     "mixing",
-    "pumping"
+    "pumping",
+    "spectrum"
   ],
   "license": "MIT",
   "summary": "Frequency-range sidechain, Trackspacer-style: any track carves room in another only at the frequencies it plays, inside the range you set, e.g. kick vs bass or vocal vs pads. Key on the source, Target on every track that makes room. 12 bands, edge FX with LFO, live spectrum and animated visuals. Needs MPC OS 3.10.1+ with External Plugin Support.",
