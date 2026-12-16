@@ -120,7 +120,7 @@ Hat Hole, Full Pump, Gentle Glue.
 ## Сборка
 
 ```
-git clone --recurse-submodules https://github.com/<you>/ducker-pro.git
+git clone --recurse-submodules https://github.com/mikhail-eremin/ducker-pro.git
 cd ducker-pro
 ```
 
