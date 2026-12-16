@@ -22,7 +22,7 @@ Built with the official [MPC Plugin SDK](https://github.com/inmusic-software/mpc
 Runs on standalone MPCs (MPC OS 3.10.1+), in MPC 3 desktop (3.10.2+, desktop plugin testing officially from 3.11),
 and as Knob FX on the MPC Sample.
 
-![Target](docs/screen-target.png)
+![Target](docs/screenshots/main-target.png)
 
 ---
 
@@ -65,13 +65,13 @@ key (из линка) -> банк из 12 полос -> огибающая в к
 только в колонке **Setup** — то, что нужно обоим режимам: **Mode**, **Link**, **Listen** (только Target) и **Level**.
 Трек-ключ (Source) живёт целиком на MAIN, и его Q-Links никуда не уводят.
 
-![Target](docs/screen-target.png)
+![Target](docs/screenshots/main-target.png)
 
 **MAIN, Target:** колонка Setup и монитор: полоса **Band** (подсвечено Low…High — то, что будет подавляться),
 график огибающей (как быстро подавление нарастает — Attack — и отпускает — Release; пунктир — порог Threshold),
 метры **KEY** и **CUT**, кот и статус. Сами ручки полосы и динамики — на странице SHAPE.
 
-![Source](docs/screen-source.png)
+![Source](docs/screenshots/main-source.png)
 
 **MAIN, Source:** Mode, Link и **Level** — с каким уровнем ключ уходит в Link, то есть насколько сильно он давит
 Target'ы. Громкость самого трека Source не меняет. Справа большой кот, метр **KEY** (ключ так, как его слышат Target'ы)
@@ -95,7 +95,7 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 
 ### Страница SHAPE — ручки Target и живой спектр
 
-![Spectrum](docs/screen-spectrum.png)
+![Spectrum](docs/screenshots/shape-target.png)
 
 32 полосы от 20 Гц до 20 кГц, 25 обновлений в секунду, без сглаживания и «инерции».
 
@@ -107,9 +107,9 @@ KEY, CUT и Status — «живые» параметры: плагин сам о
 - **линейка сверху** — границы полосы Low/High; слева ручки **Band** (Low, High, Amount, Max Cut), справа **Dynamics**
   (Threshold, Attack, Release) и переключатель **Live view** (метры, спектр, кот).
 
-**Source** показывает спектр своего звука (ключа) зелёными линиями.
+**Source** показывает спектр своего звука (ключа, с уровнем Level) столбиками от бирюзового к мятному — холодные цвета, чтобы его экран нельзя было спутать с тёплыми столбиками Target.
 
-![Spectrum, Source](docs/screen-spectrum-source.png)
+![Spectrum, Source](docs/screenshots/shape-source.png)
 
 Как это сделано: у плагинов MPC нет своего окна, экран — это JSON и картинки, привязанные к параметрам. Плагин
 25 раз в секунду **в один и тот же момент** копирует последние 1024 сэмпла (23 ms) ключа, своего входа и выхода,
@@ -216,6 +216,12 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 На железе MPC: MPC OS 3.10.1+, **Preferences → Enhancements (Beta) → Enable Enhancements** и
 **External Plugin Support**; папку плагина — в `VST2 Plugins` в корне USB/SD-накопителя
 (или по сети: `python sdk/tools/mpc_remote.py add .` в developer mode).
+
+## Скриншоты
+
+Все картинки экрана лежат в `docs/screenshots/` (1280 × 628, примерно 2:1, как карточка каталога Open MPC):
+`main-target.png`, `main-source.png`, `shape-target.png`, `shape-source.png`. Их рисует `preview_ui.py` из SDK по
+настоящим файлам экрана; на картинках спектра — примерные уровни, на MPC столбики живые.
 
 ## Где проверено
 

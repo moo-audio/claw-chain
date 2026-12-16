@@ -25,7 +25,7 @@ SHAPE: Band knobs | live spectrum (32 bands) | Dynamics knobs and the Live view 
   ruler_source.png, legend_*.png, shape_cover_*.png   static, per Mode
   spec_out.png       64 frames: a band's bar after the cut; 0-31 grey, 32-63 lit inside Low..High
   spec_in.png        32 frames: inside the band, a red column up to the level before the cut (the cut zone)
-  spec_key.png       32 frames: a band's key line (Source mode)
+  spec_key.png       32 frames: a band's key bar, teal to mint (Source mode)
   The spec_* strips are shared by all 32 band columns, each column following its own parameter ("Out n" ...).
 Each strip is kept under ~12 MB decoded (w x h x 4 x frames), the SDK's limit for MPC memory.
 """
@@ -414,8 +414,9 @@ def legend_target(path):
 def legend_source(path):
     """Legend for a Source: only the key line."""
     c = A.Canvas(LEG_W, LEG_H)
-    c.line([(0, 17), (24, 17)], KEYC, 4.0, glow=3.0)
-    c.text("Key: this track's sound, sent to the Targets", 32, 6, 18, INK)
+    c.gradient(KEY_TOP, KEY_BOT, rect=(0, 8, 22, 16))
+    c.line([(0, 9), (22, 9)], "ffc8ffe9", 2.0)
+    c.text("Key: this track's sound, as sent to the Targets", 30, 6, 18, INK)
     c.save(path)
 
 
@@ -457,13 +458,19 @@ def ghost_strip(path):
     A.film_strip(frames, path)
 
 
+KEY_BOT, KEY_TOP = "ff0f6b63", "ff5cf0b4"   # Source bars: deep teal at the floor up to mint (Target bars: amber to pink)
+
+
 def key_strip_bands(path):
+    """Source: the key's own spectrum as bars, deep teal to mint, with a bright cap. Cool colours, so a Source's
+    screen never looks like a Target's warm bars."""
     frames = []
     for i in range(LEVELS):
         c = A.Canvas(BAR_W, GH)
         if i > 0:
             top = level_y(i)
-            c.line([(2, top), (BAR_W - 2, top)], KEYC, 4.0, glow=3.0)
+            c.gradient(KEY_TOP, KEY_BOT, rect=(3, top, BAR_W - 6, GH - top))
+            c.line([(3, top + 1), (BAR_W - 3, top + 1)], "ffc8ffe9", 2.5, glow=3.0, glow_colour=KEYC)
         frames.append(c)
     A.film_strip(frames, path)
 
