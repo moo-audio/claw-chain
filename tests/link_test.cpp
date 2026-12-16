@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -630,6 +631,30 @@ int main(int argc, char** argv)
             const double withKey = diffDb(run(true, true), run(true, false));
             const double noKey = diffDb(run(false, true), run(false, false));
             check(withKey > -60.0 && noKey < -120.0, "LFO on Mix: changes hits, nothing with no key (dB)", withKey, noKey);
+        }
+        // l) Character and Width say what they do: their texts change with the effect and the edge
+        {
+            Inst t; t.open(entry);
+            auto text = [&](int id) { char b[64] = {}; t.e->dispatcher(t.e, 7 /* effGetParamDisplay */, id, 0, b, 0); return std::string(b); };
+            std::string all;
+            bool differ = true; std::string prev;
+            const char* fxn[] = { "Off", "Drive", "Bloom", "Ring", "Crush" };
+            for (int fxi = 0; fxi <= 4; ++fxi)
+            {
+                t.e->setParameter(t.e, kFx, fxi / 4.0f);
+                const std::string c = text(kFxDrive);
+                if (fxi > 0 && c == prev) differ = false;
+                prev = c;
+                all += std::string(fxn[fxi]) + ": " + c + " | ";
+            }
+            t.e->setParameter(t.e, kFx, 0.25f);
+            t.e->setParameter(t.e, kFxEdge, 0.0f); const std::string wTop = text(kFxWidth);
+            t.e->setParameter(t.e, kFxEdge, 0.5f); const std::string wBoth = text(kFxWidth);
+            const bool ok = differ && wTop.find("Hz") != std::string::npos && wBoth.find("oct") != std::string::npos;
+            std::printf("%s  %-58s %sWidth Top %s, Both %s\n", ok ? "PASS" : "FAIL", "Character / Width texts follow the effect",
+                        all.c_str(), wTop.c_str(), wBoth.c_str());
+            if (!ok) ++fails;
+            t.close();
         }
         // h) the cat at rest: with no key it shows the three rest pictures (frames 0..2) in turn, every few seconds
         {

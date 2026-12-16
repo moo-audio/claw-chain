@@ -496,13 +496,13 @@ FX_TEXT = {
     "off":   ("OFF", "No effect. Pick Drive, Bloom, Ring or Crush below.",
               "Each one colours the edge of the ducked range while the key ducks it."),
     "drive": ("DRIVE", "The edge grits and thickens on every hit.",
-              "It replaces the ducked edge: Drive sets how hard, Mix how much."),
+              "It replaces the ducked edge: Character sets how hard, Mix how much."),
     "bloom": ("BLOOM", "What the key cuts away comes back as overtones.",
               "Harmonics folded from the ducked range, added above High."),
     "ring":  ("RING", "The edge rings like a bell on every hit.",
               "Ring modulation at the edge frequency, gliding up on each hit."),
     "crush": ("CRUSH", "The edge breaks into digital grit on every hit.",
-              "Fewer bits and a lower sample rate on the ducked edge; Drive sets how coarse."),
+              "Fewer bits and a lower sample rate on the ducked edge; Character sets how coarse."),
 }
 
 

@@ -280,7 +280,7 @@ public:
         // Edge FX (appended). Past the programs' range: programs set it through kProgramFx.
         addParam(choiceParam("fx",      "FX",     {"Off", "Drive", "Bloom", "Ring", "Crush"}, kFxOff));
         addParam(choiceParam("fxedge",  "Edge",   {"Top", "Both", "Zone"}, kEdgeTop));
-        addParam(floatParam("fxdrive",  "Drive",  0.0f, 100.0f, 50.0f, "", 0));
+        addParam(floatParam("fxdrive",  "Character",  0.0f, 100.0f, 50.0f, "", 0));
         addParam(floatParam("fxfollow", "Unused 2", 0.0f, 100.0f, 100.0f, "", 0));   // was Follow
         addParam(floatParam("fxmix",    "Mix",    0.0f, 100.0f, 50.0f, "", 0));
         addParam(intParam("fxglow",     "FX Glow", 0, kFxGlowSteps - 1, 0));
@@ -449,7 +449,44 @@ public:
                 if (index == kKeyLevel && plain <= kMeterFloorDb + 0.05f) { out = "-inf dB"; return true; }
                 return num(std::fabs(plain) < 0.05f ? "0.0 dB" : "%.1f dB", (double)plain);
             case kReduction: return num(plain < 0.05f ? "0.0 dB" : "-%.1f dB", (double)plain);
-            case kAmount: case kFxDrive: case kFxFollow: case kFxMix: case kFxWidth: case kLfoDepth: return num("%.0f %%", (double)plain);
+            case kAmount: case kFxFollow: case kFxMix: case kLfoDepth: return num("%.0f %%", (double)plain);
+            case kFxDrive:   // "Character": what it does in the chosen effect (the same numbers as edgeFx uses)
+            {
+                const float D = plain * 0.01f;
+                switch (getInt(kFx))
+                {
+                    case kFxDriveT: return num("+%.0f dB", 20.0 * std::log10(1.0 + 11.0 * D));
+                    case kFxBloom: return num("%.0f harmonics", std::round(1.0 + 2.0 * (1.0 + 3.0 * D)));
+                    case kFxRing:  return num("up to x%.2f", 1.0 + 0.618 * D);
+                    case kFxCrush:
+                    {
+                        const int hold = (int)std::lround(1.0 + 29.0 * D * D);
+                        if (hold <= 1) return num("%.1f bit", 10.0 - 8.5 * D);
+                        std::snprintf(buf, sizeof(buf), "%.1f bit, 1/%d", 10.0 - 8.5 * D, hold);
+                        out = buf;
+                        return true;
+                    }
+                    default: return num("%.0f %%", (double)plain);
+                }
+            }
+            case kFxWidth:   // how wide an edge is: Top its range in Hz, Both each edge in octaves
+            {
+                const int edge = getInt(kFxEdge);
+                if (getInt(kFx) == kFxBloom || edge == kEdgeZone) return num("%.0f %%", (double)plain);
+                const float lo = get(kLow), hi = get(kHigh);
+                const float span = std::log2(std::fmax(hi / lo, 1.0f)), band = 5.0f / 6.0f;
+                const float w = std::fmin(std::fmax(band, plain * 0.01f * span * (edge == kEdgeBoth ? 0.5f : 1.0f)), span);
+                if (edge == kEdgeBoth) return num("2 x %.1f oct", (double)w);
+                const float a = hi / std::exp2(w);
+                auto hz = [](float f, char* b, size_t n) {
+                    if (f >= 1000.0f) std::snprintf(b, n, "%.1fk", f * 0.001f); else std::snprintf(b, n, "%.0f", f);
+                };
+                char fa[12], fb[12];
+                hz(a, fa, sizeof(fa)); hz(hi, fb, sizeof(fb));
+                std::snprintf(buf, sizeof(buf), "%s-%s Hz", fa, fb);
+                out = buf;
+                return true;
+            }
             case kFxTail: return plain < 999.5f ? num("%.0f ms", (double)plain) : num("%.2f s", (double)plain * 0.001);
             case kLow: case kHigh:
                 if (plain >= 10000.0f) return num("%.1f kHz", plain * 0.001);
@@ -926,6 +963,14 @@ private:
         }
         // these follow the knobs too, not only the audio: told to the host even with Live view Off
         const bool target = getInt(kMode) == kModeTarget;
+        // Character and Width say what they do in the chosen effect, edge and band: re-show their text on a change
+        const float textKey = (float)getInt(kFx) * 7.0f + (float)getInt(kFxEdge) + get(kLow) * 1.0e-3f + get(kHigh) * 1.0e-6f;
+        if (textKey != fxTextKey_)
+        {
+            fxTextKey_ = textKey;
+            notifyHostParameterChanged(kFxDrive);
+            notifyHostParameterChanged(kFxWidth);
+        }
         const int showEdge = (target && type != kFxBloom) ? 1 : 0;
         const int showWidth = (showEdge && getInt(kFxEdge) != kEdgeZone) ? 1 : 0;
         if (getInt(kFxShowEdge) != showEdge) { set(kFxShowEdge, (float)showEdge); notifyHostParameterChanged(kFxShowEdge); }
@@ -1246,7 +1291,8 @@ private:
     float lfoValue_ = 0.0f, lfoHeld_ = 0.0f;   // its value this block (-1..1), S&H's held value
     uint32_t lfoRand_ = 22222u;
     mpc::Transport transport_;                 // this block's transport (tempo, song position)
-    bool fxActiveNow_ = false;                 // the effect played in this block (amount > 1%): the LFO runs
+    bool fxActiveNow_ = false;
+    float fxTextKey_ = -1.0f;                  // FX / Edge / Low / High as Character's and Width's texts last showed                 // the effect played in this block (amount > 1%): the LFO runs
     float fxHoldCount_[2] = {}, fxHold_[2][2] = {};   // Crush: samples left to hold, the held values
     Biquad fxHp_[2][2];
     float fxBloomHz_ = -1.0f, fxGlowMax_ = 0.0f, fxAmtMax_ = 0.0f;

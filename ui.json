@@ -1597,7 +1597,7 @@
           }
         },
         {
-          "param": "Drive",
+          "param": "Character",
           "widget": "knob",
           "visibleWhen": {
             "param": "Mode",
