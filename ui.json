@@ -1573,6 +1573,14 @@
           }
         },
         {
+          "param": "Width",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Show Width",
+            "choice": "On"
+          }
+        },
+        {
           "param": "Edge",
           "widget": "switch",
           "visibleWhen": {
@@ -1586,14 +1594,6 @@
           "visibleWhen": {
             "param": "Mode",
             "choice": "Target"
-          }
-        },
-        {
-          "param": "Width",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Show Width",
-            "choice": "On"
           }
         },
         {
