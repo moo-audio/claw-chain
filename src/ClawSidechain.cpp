@@ -88,7 +88,7 @@ enum ParamIndex
     kListen,       // Full track (normal) / Band only (hear only the ducked band, to set Low and High)
     kProgramParams,               // ---- programs stop here ----
     kMode = kProgramParams,       // Target / Source
-    kLink,         // "1".."8": Source and Target with the same number are a pair
+    kLink,         // "#1".."#8": Source and Target with the same number are a pair
     kMeters,       // Off / On: update the read-only meters below
     kKeyLevel,     // meter: dB, key level in the band (Target) or input level (Source)
     kReduction,    // meter: dB of cut right now
@@ -231,9 +231,9 @@ public:
         // Two plain choices (it used to be Off / Band / Key; a saved Key now opens as Band only).
         addParam(choiceParam("listen", "Listen", {"Full track", "Band only"}, kListenFull));
         addParam(choiceParam("mode",   "Mode",   {"Target", "Key"}, kModeTarget));
-        // A choice "1".."8", so it steps on the knob, the data wheel and the menu. Same normalized values as the
+        // A choice "#1".."#8", so it steps on the knob, the data wheel and the menu. Same normalized values as the
         // int 1..8 it used to be, so projects keep their link.
-        addParam(choiceParam("link",   "Link",   {"1", "2", "3", "4", "5", "6", "7", "8"}, 0));
+        addParam(choiceParam("link",   "Link",   {"#1", "#2", "#3", "#4", "#5", "#6", "#7", "#8"}, 0));   // not bare digits: the SDK's UI tools would take it for a number and give it no steps
         // Shown as "Live view" on the SPECTRUM page: it switches the spectrum, the meters and the cat (id unchanged).
         addParam(choiceParam("meters", "Live view", {"Off", "On"}, 1));
         addParam(floatParam("keylvl",  "Key Level", kMeterFloorDb, 0.0f, kMeterFloorDb, "", 1));

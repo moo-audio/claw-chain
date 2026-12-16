@@ -224,8 +224,8 @@ Make Room, Vocal Space, Snare Pocket, Hat Hole, Full Pump, Gentle Glue — бе�
 
 ## Быстрый старт на MPC
 
-1. Трек с киком → Insert FX → External Plugins → **Claw Sidechain** → Mode: **Key**, Link 1.
-2. Трек с басом → тот же плагин → Mode: **Target**, Link 1. Статус должен стать **LINKED**.
+1. Трек с киком → Insert FX → External Plugins → **Claw Sidechain** → Mode: **Key**, Link **#1**.
+2. Трек с басом → тот же плагин → Mode: **Target**, Link **#1**. Статус должен стать **LINKED**.
 3. Пресет по умолчанию **Kick vs Bass** (Low 20 Гц, High 630 Гц: от самого низа до середины, Amount 70 %) — бас уступает
    место кику.
 4. **Listen: Band only** — слышно, какую часть баса вы подавляете. Потом верните **Full track**.
