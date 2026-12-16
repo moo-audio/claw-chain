@@ -64,11 +64,13 @@ CUT_A, CUT_B = "ffff9a3c", "ffff3b5c"       # cut meter (orange -> red)
 
 # Display geometry (page coordinates): the fourth column.
 DISP = A.span_rect(3, 3)                    # x 973, y 35, 298 x 579
-BX, BY, BW, BH = 988, 76, 268, 150          # band view
-KX, KY, KW, KH = 988, 300, 268, 36          # key meter
-CX, CY, CW, CH = 988, 380, 268, 36          # cut meter
-SX, SY, SW, SH = 988, 430, 268, 178         # the cat's stage
-DX, DY, DW, DH = SX + 1, SY + 1, SW - 2, SH - 2  # the cat picture inside its outline (follows Duck)
+BX, BY, BW, BH = 412, 9, 214, 20           # band view: small, in the heading row of the Band group
+PX, PY = 348, 230                           # the Source note, in the Band group (empty on a Source)
+KX, KY, KW, KH = 988, 74, 268, 44           # key meter
+CX, CY, CW, CH = 988, 158, 268, 44          # cut meter
+SX, SY, SW, SH = 988, 216, 268, 392         # the cat's stage
+DW, DH = SW - 2, 340                        # the cat picture (follows Duck), at the bottom of the stage:
+DX, DY = SX + 1, SY + SH - 1 - DH           #   266 x 340 x 4 x 32 frames = 11.6 MB, under the 12 MB per strip
 TX, TY, TW, TH = 1132, 2, 136, 30           # status, in the column's heading row
 F_LO, F_HI = 20.0, 20000.0
 BAND_FRAMES, METER_FRAMES = 64, 25
@@ -88,28 +90,19 @@ def page(path, col_titles):
     for col, title in enumerate(col_titles):
         x, y, w, h = A.column_rect(col)
         c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
-        c.heading(title, x + 12, 9, PINK, 17, rule_to=x + w - 4)
+        c.heading(title, x + 12, 9, PINK, 17, rule_to=None if title == "Band" else x + w - 4)
 
     x, y, w, h = DISP
     c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
-    c.heading("Ducked band", x + 12, 9, PINK, 17, rule_to=TX - 6)
+    c.heading("Monitor", x + 12, 9, PINK, 17, rule_to=TX - 6)
 
     # band view: lit everywhere (the masks darken what is outside Low..High)
-    c.panel((BX - 2, BY - 2, BW + 4, BH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    c.panel((BX - 2, BY - 2, BW + 4, BH + 4), radius=5, fill="ff000000", outline="40ffffff")
     c.gradient(BAND_A, BAND_B, rect=(BX, BY, BW, BH), horizontal=True)
-    c.rect((BX, BY, BW, BH), "a0140c14")      # tone it down so the masks read clearly
-    pts = []                                  # a stylised spectrum of the target: soft hills
-    for i in range(0, BW + 1, 2):
-        t = i / BW
-        v = 0.55 + 0.25 * math.sin(t * 9.0 + 0.6) * math.exp(-t * 0.8) + 0.12 * math.sin(t * 23.0) - 0.35 * t
-        pts.append((BX + i, BY + BH - max(0.08, min(0.95, v)) * BH))
-    c.polygon(pts + [(BX + BW, BY + BH), (BX, BY + BH)], fill="70ffd9a8")
-    c.line(pts, "ffffe3c4", 2.0, glow=2.0)
-    for f in (50, 100, 200, 500, 1000, 2000, 5000, 10000):
+    c.rect((BX, BY, BW, BH), "50140c14")
+    for f in (100, 1000, 10000):
         gx = BX + fx(f)
-        c.line([(gx, BY), (gx, BY + BH)], "30ffffff", 1.0)
-    for f, lab, anchor in [(20, "20", "la"), (100, "100", "ma"), (1000, "1k", "ma"), (20000, "20k", "ra")]:
-        c.text(lab, BX + fx(f), BY + BH + 8, 22, MUTED, "Regular", anchor)
+        c.line([(gx, BY + BH * 0.55), (gx, BY + BH)], "70000000", 1.0)
 
     # meters: captions and scales
     c.text("KEY", KX, KY - 30, 22, INK, "SemiBold")
@@ -136,8 +129,8 @@ def mask_strip(path, low_side):
         if not low_side and x < BW - 0.5:
             c.rect((x, 0, BW - x, BH), "e0060509")
         hx = min(max(x, 2), BW - 2)
-        c.line([(hx, 0), (hx, BH)], INK, 3.0, glow=4.0, glow_colour=PINK)
-        tw = 14                                # a small grab tab at the top, pointing into the band
+        c.line([(hx, 0), (hx, BH)], INK, 2.0, glow=2.0, glow_colour=PINK)
+        tw = 6                                 # a small tab at the top, pointing into the band
         tip = hx + tw if low_side else hx - tw
         c.polygon([(hx, 0), (tip, 0), (hx, tw)], fill=INK)
         frames.append(c)
@@ -174,8 +167,8 @@ def status_strip(path):
 def cat_strips(punch_path, groove_path, frames=32):
     """The mascot (cat.py): punches the speaker with the cut on a Target, grooves with the key on a Source."""
     from PIL import Image, ImageDraw
-    mask = Image.new("L", (DW * 4, DH * 4), 0)   # the stage's rounded corners
-    ImageDraw.Draw(mask).rounded_rectangle([2, 2, DW * 4 - 3, DH * 4 - 3], radius=11 * 4, fill=255)
+    mask = Image.new("L", (DW * 4, DH * 4), 0)   # the stage's rounded bottom corners
+    ImageDraw.Draw(mask).rounded_rectangle([2, -80, DW * 4 - 3, DH * 4 - 3], radius=11 * 4, fill=255)
     mask = mask.resize((DW, DH), Image.LANCZOS)
 
     def clip(img):
@@ -188,12 +181,11 @@ def cat_strips(punch_path, groove_path, frames=32):
     A.film_strip([clip(stage.groove(i, frames)) for i in range(frames)], groove_path)
 
 
-def source_panel(path):
-    c = A.Canvas(BW, BH)
-    c.rect((0, 0, BW, BH), "ff0b090e")
-    c.text("SOURCE", BW / 2, 14, 36, PINK, "SemiBold", "ma", glow=3.0)
-    c.text("This track is the key", BW / 2, 66, 22, INK, "Regular", "ma")
-    c.text("Targets: same Link", BW / 2, 102, 22, MUTED, "Regular", "ma")
+def source_panel(path, w=268, h=150):
+    c = A.Canvas(w, h)
+    c.text("SOURCE", w / 2, 14, 36, PINK, "SemiBold", "ma", glow=3.0)
+    c.text("This track is the key", w / 2, 66, 22, INK, "Regular", "ma")
+    c.text("Targets: same Link", w / 2, 102, 22, MUTED, "Regular", "ma")
     c.save(path)
 
 

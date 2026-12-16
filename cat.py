@@ -60,31 +60,35 @@ class Stage:
         cats, spk = load()
         W, H = w * ss, h * ss
         self.floor = H - 7 * ss
-        k = (H - 18 * ss) / cats[0].height                      # cat as tall as the picture allows, headroom for the lean
-        self.cats = [c.resize((round(c.width * k), round(c.height * k)), Image.LANCZOS) for c in cats]
-        ks = 0.70 * (H - 10 * ss) / spk.height                  # speaker a bit lower than the cat
-        self.spk = spk.resize((round(spk.width * ks), round(spk.height * ks)), Image.LANCZOS)
-        self.cat_x = int(2 * ss)
-        # where the punch lands: the paw tip of the attack pose (rightmost solid pixel in the paw's rows)
-        a = self.cats[3].getchannel("A").load()
-        cw, ch = self.cats[3].size
-        tip = 0
+        # where the punch lands, measured on the unscaled attack pose: the paw tip (rightmost solid pixel in the
+        # paw's rows; thin impact lines are skipped)
+        a = cats[3].getchannel("A").load()
+        cw, ch = cats[3].size
+        tip, tip_y = 0, ch // 2
         for y in range(int(ch * 0.40), int(ch * 0.62)):
-            for x in range(cw - 1, 0, -1):
-                if a[x, y] > 200 and a[x - 3, y] > 200 and a[x - 6, y] > 200:   # skip thin impact lines
-                    tip = max(tip, x)
+            for x in range(cw - 1, 12, -1):
+                if a[x, y] > 200 and a[x - 6, y] > 200 and a[x - 12, y] > 200:
+                    if x > tip:
+                        tip, tip_y = x, y
                     break
-        self.tip_y = None
-        for y in range(int(ch * 0.40), int(ch * 0.62)):
-            if a[min(tip, cw - 1), y] > 200 or a[max(0, tip - 2), y] > 200:
-                self.tip_y = y
-                break
-        self.tip_x = self.cat_x + tip
-        self.tip_y = (self.tip_y or int(ch * 0.5)) + (self.floor - ch)
-        # the speaker's front face starts a little left of the paw tip, so the paw sinks into it
-        self.spk_x = min(W - self.spk.width - 2 * ss, self.tip_x - int(0.16 * self.spk.width))
+        # size: as tall as the picture allows, unless the width runs out first. The speaker stands where the
+        # paw lands and may run off the right edge by up to a third of its width.
+        R = 0.62                                                # speaker height / cat height
+        spk_w_per_cat_h = R * spk.width / spk.height
+        # The tail tip may leave the picture on the left (up to 9% of the cat's width) and the speaker on the
+        # right (up to half of it): the cat is what matters, so it gets the size.
+        TAIL, SPK = 0.09, 0.50
+        k_h = (H - 16 * ss) / ch
+        k_w = (W - 2 * ss) / (tip - TAIL * cw + (1 - 0.16 - SPK) * spk_w_per_cat_h * ch)
+        k = min(k_h, k_w)
+        self.cat_x = -int(TAIL * cw * k)
+        self.cats = [c.resize((round(c.width * k), round(c.height * k)), Image.LANCZOS) for c in cats]
+        cat_h = self.cats[0].height
+        self.spk = spk.resize((round(R * cat_h * spk.width / spk.height), round(R * cat_h)), Image.LANCZOS)
+        self.tip_x = self.cat_x + int(tip * k)
+        self.tip_y = self.floor - cat_h + int(tip_y * k)
+        self.spk_x = self.tip_x - int(0.16 * self.spk.width)   # the paw sinks a little into the front face
         self.spk_y = self.floor - self.spk.height
-        # the woofer: lower part of the front face (front face ~ left 72% of the picture)
         self.woofer = (self.spk_x + 0.36 * self.spk.width, self.spk_y + 0.63 * self.spk.height, 0.17 * self.spk.width)
 
     # ---- pieces ------------------------------------------------------------------------------------------------
@@ -129,9 +133,9 @@ class Stage:
         for k in range(3):
             if t * 3.2 < k + start:
                 continue
-            r = (10 + k * 9 + 10 * t) * self.ss
+            r = (12 + k * 11 + 12 * t) * self.ss
             a = int(255 * min(1.0, t * 1.5) * (1 - k / 3.6))
-            d.arc([cx - r, cy - r, cx + r, cy + r], -40, 40, fill=WAVE + (a,), width=max(1, int((2.2 - 0.4 * k) * self.ss)))
+            d.arc([cx - r, cy - r, cx + r, cy + r], -125, -55, fill=WAVE + (a,), width=max(1, int((2.4 - 0.4 * k) * self.ss)))
         img.alpha_composite(lay)
 
     def _stars(self, img, t, x, y):
@@ -171,8 +175,7 @@ class Stage:
         if hit:
             push = (3 + 5 * hit) * ss
             self._speaker(img, dx=push, tilt=2.5 * hit + (1.5 * u if pose == 4 else 0.0), squash=0.06 * hit, dent=hit)
-            wx, wy, _ = self.woofer
-            self._waves(img, hit, self.spk_x + self.spk.width + push - 2 * ss, wy)
+            self._waves(img, hit, self.spk_x + 0.42 * self.spk.width + push, self.spk_y - 2 * ss)
         else:
             self._speaker(img)
         self._cat(img, pose, lean, squash=0.04 * hit)
@@ -184,8 +187,8 @@ class Stage:
         """Source, frame i of n (0 = silent key, n-1 = loud key): the cat nods, the speaker pumps."""
         img = Image.new("RGBA", (self.w * self.ss, self.h * self.ss), (0, 0, 0, 0))
         t = i / (n - 1)
+        ss = self.ss
         self._speaker(img, pump=t, squash=-0.05 * t)
-        wx, wy, _ = self.woofer
-        self._waves(img, t, self.spk_x + self.spk.width, wy)
+        self._waves(img, t, self.spk_x + 0.42 * self.spk.width, self.spk_y - 2 * ss)
         self._cat(img, 0, 0.0, squash=0.03 * t, nod=3.0 * t)
         return self._done(img)
