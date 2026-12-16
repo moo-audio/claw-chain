@@ -561,7 +561,8 @@ int main(int argc, char** argv)
             const bool a0 = std::fabs(plain(kAmount, 100) - 70) < 0.5 && plain(kFx, 4) < 0.5;
             prog(8);                                  // Ring Pump (programs: 7 plain ones, then Gritty Bass, Ring Pump, Bloom Bass)
             const bool a1 = std::lround(plain(kFx, 4)) == 3 && std::lround(plain(kFxEdge, 2)) == 1 &&
-                            std::lround(plain(kFxTiming, 1)) == 1 && std::fabs(plain(kFxWidth, 100) - 20) < 0.5;
+                            std::lround(plain(kFxTiming, 1)) == 1 && std::fabs(plain(kFxWidth, 100) - 30) < 0.5 &&
+                            std::lround(t.e->getParameter(t.e, 150) * 3) == 2;   // LFO on Width
             const bool keep = std::lround(t.e->getParameter(t.e, kMode)) == 1 && std::fabs(t.e->getParameter(t.e, kLink) - 5.0f / 7.0f) < 0.01;
             const bool clear = t.e->getParameter(t.e, 2) < 0.001f;
             prog(0);
@@ -588,6 +589,47 @@ int main(int argc, char** argv)
                         "FX page: Edge / Width shown only where they matter", drTop, drZone, bloom, off, key);
             if (!ok) ++fails;
             t.close();
+        }
+        // k) LFO on Mix (square, 5 Hz, Depth 100%): on hits it changes the Drive edge against the same setting
+        //    without the LFO; with no key it adds nothing (it runs only while the effect plays)
+        {
+            enum { kLfoT = 150, kLfoS = 151, kLfoR = 152, kLfoD = 153 };
+            auto run = [&](bool key, bool lfo) {
+                Inst ks, t; ks.open(entry); t.open(entry);
+                ks.e->setParameter(ks.e, kMode, 1.0f);
+                ks.e->setParameter(ks.e, kLink, 6.0f / 7.0f); t.e->setParameter(t.e, kLink, 6.0f / 7.0f);
+                t.e->setParameter(t.e, kAmount, 0.6f);
+                t.e->setParameter(t.e, kFx, 0.25f); t.e->setParameter(t.e, kFxDrive, 0.8f); t.e->setParameter(t.e, kFxMix, 0.5f);
+                if (lfo)
+                {
+                    t.e->setParameter(t.e, kLfoT, 1.0f);            // Mix
+                    t.e->setParameter(t.e, kLfoS, 4.0f / 5.0f);     // Square
+                    t.e->setParameter(t.e, kLfoR, 6.0f / 20.0f);    // 5 Hz
+                    t.e->setParameter(t.e, kLfoD, 1.0f);
+                }
+                std::vector<float> out;
+                for (long frame = 0; frame < (long)(2 * kSr); frame += kBlock)
+                {
+                    for (int i = 0; i < kBlock; ++i)
+                    {
+                        const double tt = (frame + i) / kSr, ph = std::fmod(tt, 0.5);
+                        ks.l[i] = ks.r[i] = key && ph < 0.12 ? (float)(0.8 * std::exp(-ph * 10) * std::sin(2 * kPi * 60 * tt)) : 0.0f;
+                        double v = 0; for (int h = 1; h <= 12; ++h) v += std::sin(2 * kPi * 55 * h * tt) / h;
+                        t.l[i] = t.r[i] = (float)(0.25 * v);
+                    }
+                    ks.run(); t.run();
+                    out.insert(out.end(), t.l.begin(), t.l.begin() + kBlock);
+                }
+                ks.close(); t.close();
+                return out;
+            };
+            auto diffDb = [&](const std::vector<float>& a, const std::vector<float>& b) {
+                double e = 0; for (size_t i = (size_t)kSr; i < a.size(); ++i) e += (a[i] - b[i]) * (a[i] - b[i]);
+                return db(std::sqrt(e / (a.size() - (size_t)kSr)));
+            };
+            const double withKey = diffDb(run(true, true), run(true, false));
+            const double noKey = diffDb(run(false, true), run(false, false));
+            check(withKey > -60.0 && noKey < -120.0, "LFO on Mix: changes hits, nothing with no key (dB)", withKey, noKey);
         }
         // h) the cat at rest: with no key it shows the three rest pictures (frames 0..2) in turn, every few seconds
         {

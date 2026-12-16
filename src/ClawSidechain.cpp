@@ -121,6 +121,12 @@ enum ParamIndex
     kFxShowWidth,                  // Width: as Edge, and Edge is not Zone
     kFxTail,       // ms, 0..2000: after the key lets go, the effect holds at its last hit's strength this long, then
                    // fades out (in 120 ms). 0 = it follows the cut as it releases
+    // One LFO for the Edge FX: it swings Drive, Width or Mix around the knob's own value (the effect still plays
+    // only from the key).
+    kLfoTarget,    // Off / Drive / Width / Mix
+    kLfoShape,     // Sine / Triangle / Saw Up / Saw Down / Square / S&H
+    kLfoRate,      // free rates in Hz, then rates locked to the host tempo (bars, notes, triplets): kLfoRates
+    kLfoDepth,     // %, 100 = +-50% of the knob's whole range
     kNumParams
 };
 
@@ -163,16 +169,32 @@ constexpr double kMeterRate = 25.0;       // screen updates per second (meters a
 constexpr double kCatIdleSeconds = 4.0;
 
 // The Edge FX setting each built-in program carries (in parameter 2, see kMaxCut): FX, Edge, Drive, Tail (ms), Mix,
-// Timing, Width. Number 1 = no effect, every FX knob at its default.
-struct ProgramFx { int fx, edge; float drive, tail, mix; int timing; float width; };
+// Timing, Width, LFO target, shape, rate (index into kLfoRates), depth. Number 1 = no effect, every FX knob at its
+// default.
+struct ProgramFx { int fx, edge; float drive, tail, mix; int timing; float width; int lfo, shape, rate; float depth; };
 constexpr ProgramFx kProgramFx[] = {
-    { 0, 0,  0,   0,   0, 0,  0 },     // 0: unused (parameter 2 at 0 = nothing to apply)
-    { 0, 0, 50,   0,  50, 0,  0 },     // 1: no effect
-    { 1, 0, 65, 150,  60, 0, 35 },     // 2: Drive on the top edge, a bit wide, on the hit, a short tail
-    { 3, 1, 55,   0,  45, 1, 20 },     // 3: Ring on both edges, swelling on the release
-    { 2, 2, 60, 400,  55, 0,  0 },     // 4: Bloom: the ducked bass comes back as overtones, ringing on
+    { 0, 0,  0,   0,   0, 0,  0, 0, 0, 14,  0 },   // 0: unused (parameter 2 at 0 = nothing to apply)
+    { 0, 0, 50,   0,  50, 0,  0, 0, 0, 14, 50 },   // 1: no effect
+    { 1, 0, 65, 150,  60, 0, 35, 0, 0, 14, 50 },   // 2: Drive on the top edge, a bit wide, on the hit, a short tail
+    { 3, 1, 55, 250,  45, 1, 30, 2, 1, 14, 60 },   // 3: Ring on both edges, swelling on the release; its width breathes
+                                                   //    in quarter notes (triangle LFO)
+    { 2, 2, 60, 400,  55, 0,  0, 0, 0, 14, 50 },   // 4: Bloom: the ducked bass comes back as overtones, ringing on
 };
-constexpr int kNumProgramFx = (int)(sizeof(kProgramFx) / sizeof(kProgramFx[0]));   // at rest, the cat changes its picture this often
+constexpr int kNumProgramFx = (int)(sizeof(kProgramFx) / sizeof(kProgramFx[0]));
+
+enum { kLfoOff = 0, kLfoDrive, kLfoWidth, kLfoMix };
+enum { kShapeSine = 0, kShapeTri, kShapeSawUp, kShapeSawDown, kShapeSquare, kShapeSH };
+// LFO rates: hz > 0 a free rate; else beats (quarter notes) per cycle, locked to the host's tempo and position.
+struct LfoRate { const char* name; float hz, beats; };
+constexpr LfoRate kLfoRates[] = {
+    {"0.1 Hz", 0.1f, 0}, {"0.2 Hz", 0.2f, 0}, {"0.5 Hz", 0.5f, 0}, {"1 Hz", 1.0f, 0}, {"2 Hz", 2.0f, 0},
+    {"3 Hz", 3.0f, 0}, {"5 Hz", 5.0f, 0}, {"8 Hz", 8.0f, 0}, {"12 Hz", 12.0f, 0}, {"20 Hz", 20.0f, 0},
+    {"4 bars", 0, 16.0f}, {"2 bars", 0, 8.0f}, {"1 bar", 0, 4.0f}, {"1/2", 0, 2.0f}, {"1/4", 0, 1.0f},
+    {"1/4 T", 0, 2.0f / 3.0f}, {"1/8", 0, 0.5f}, {"1/8 T", 0, 1.0f / 3.0f}, {"1/16", 0, 0.25f},
+    {"1/16 T", 0, 1.0f / 6.0f}, {"1/32", 0, 0.125f},
+};
+constexpr int kNumLfoRates = (int)(sizeof(kLfoRates) / sizeof(kLfoRates[0]));
+constexpr int kLfoRateDefault = 14;   // 1/4   // at rest, the cat changes its picture this often
 // Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
 // move the column only part of the way; bigger rises show at once, bigger falls go at most kSpecDropDb per update,
 // so a column is gone ~0.2 s after its sound stops: smooth, but no false tail.
@@ -277,6 +299,14 @@ public:
         addParam(choiceParam("fxshowedge",  "Show Edge",  {"Off", "On"}, 1));
         addParam(choiceParam("fxshowwidth", "Show Width", {"Off", "On"}, 1));
         addParam(floatParam("fxtail",   "Tail",   0.0f, 2000.0f, 0.0f, "", 0));
+        addParam(choiceParam("lfotarget", "LFO",   {"Off", "Drive", "Width", "Mix"}, kLfoOff));
+        addParam(choiceParam("lfoshape",  "Shape", {"Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H"}, kShapeSine));
+        {
+            std::vector<std::string> rates;
+            for (const auto& r : kLfoRates) rates.push_back(r.name);
+            addParam(choiceParam("lforate", "Rate", rates, kLfoRateDefault));
+        }
+        addParam(floatParam("lfodepth",  "Depth", 0.0f, 100.0f, 50.0f, "", 0));
         if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
@@ -352,6 +382,7 @@ public:
             const ProgramFx& f = kProgramFx[pfx];
             set(kFx, (float)f.fx); set(kFxEdge, (float)f.edge); set(kFxDrive, f.drive); set(kFxTail, f.tail);
             set(kFxMix, f.mix); set(kFxTiming, (float)f.timing); set(kFxWidth, f.width);
+            set(kLfoTarget, (float)f.lfo); set(kLfoShape, (float)f.shape); set(kLfoRate, (float)f.rate); set(kLfoDepth, f.depth);
             set(kMaxCut, 0.0f);
         }
         bank_.reset();
@@ -385,6 +416,7 @@ public:
             notifyHostParameterChanged(kFxTiming);
             notifyHostParameterChanged(kFxWidth);
             notifyHostParameterChanged(kFxTail);
+            for (int i = kLfoTarget; i <= kLfoDepth; ++i) notifyHostParameterChanged(i);
             requestDisplayUpdate();
         }
         holdBandOrder();
@@ -401,6 +433,7 @@ public:
             processSource(g_links[link], inL, inR, outL, outR, n, outStep);
             return;
         }
+        transport_ = ctx.transport;            // for the LFO's tempo rates
         processTarget(g_links[link], inL, inR, outL, outR, n, outStep);
     }
 
@@ -416,7 +449,7 @@ public:
                 if (index == kKeyLevel && plain <= kMeterFloorDb + 0.05f) { out = "-inf dB"; return true; }
                 return num(std::fabs(plain) < 0.05f ? "0.0 dB" : "%.1f dB", (double)plain);
             case kReduction: return num(plain < 0.05f ? "0.0 dB" : "-%.1f dB", (double)plain);
-            case kAmount: case kFxDrive: case kFxFollow: case kFxMix: case kFxWidth: return num("%.0f %%", (double)plain);
+            case kAmount: case kFxDrive: case kFxFollow: case kFxMix: case kFxWidth: case kLfoDepth: return num("%.0f %%", (double)plain);
             case kFxTail: return plain < 999.5f ? num("%.0f ms", (double)plain) : num("%.2f s", (double)plain * 0.001);
             case kLow: case kHigh:
                 if (plain >= 10000.0f) return num("%.1f kHz", plain * 0.001);
@@ -488,6 +521,7 @@ private:
         const float dRel = 1.0f - std::exp(-1.0f / (0.030f * (float)sampleRate_));
         const int listen = getInt(kListen);
 
+        updateLfo(transport_, n);
         const FxSetup fx = fxSetup();
         float keyPeak = 0.0f, grMax = 0.0f;
         constexpr int kChunk = 32;   // the band gains are computed in dB every 32 samples (0.7 ms) and ramped in between
@@ -648,6 +682,60 @@ private:
         bool swell = false;
     };
 
+    // ---------------------------------------------------------------- LFO
+    // Once per block: the LFO's value (-1..1) at the block start. Like the effect, it runs only from the key: while
+    // the effect plays (a hit, and Tail after it); when the effect has died away it stops at 0 (the knobs as set),
+    // and the next hit starts it from the top of its cycle. Free rates run from there; tempo rates take their phase
+    // from the host's song position while it plays (so they sit on the beat), and run at its tempo when it is
+    // stopped. S&H takes a new random value each cycle.
+    void updateLfo(const mpc::Transport& tr, int n)
+    {
+        const int target = getInt(kLfoTarget);
+        const bool active = fxActiveNow_;            // did the effect play in the last block?
+        fxActiveNow_ = false;
+        if (target == kLfoOff || !active) { lfoValue_ = 0.0f; lfoPhase_ = 0.0; lfoCycle_ = -1.0; return; }
+        const LfoRate& r = kLfoRates[mpc::clamp(getInt(kLfoRate), 0, kNumLfoRates - 1)];
+        double phase;
+        if (r.hz > 0.0f)
+        {
+            phase = lfoPhase_;
+            lfoPhase_ += r.hz * (double)n / sampleRate_;
+        }
+        else
+        {
+            const double bpm = (tr.valid && tr.tempoValid && tr.bpm > 1.0) ? tr.bpm : 120.0;
+            if (tr.valid && tr.playing && tr.ppqValid) lfoPhase_ = tr.ppqPos / (double)r.beats;
+            phase = lfoPhase_;
+            lfoPhase_ += (double)n / sampleRate_ * bpm / 60.0 / (double)r.beats;
+        }
+        const double cyc = std::floor(phase);
+        const float p = (float)(phase - cyc);
+        if (cyc != lfoCycle_)
+        {
+            lfoCycle_ = cyc;
+            lfoRand_ = lfoRand_ * 1664525u + 1013904223u;
+            lfoHeld_ = (float)(lfoRand_ >> 8) / 8388608.0f - 1.0f;
+        }
+        if (lfoPhase_ > 1.0e6) lfoPhase_ -= std::floor(lfoPhase_);
+        switch (getInt(kLfoShape))
+        {
+            case kShapeTri:     lfoValue_ = p < 0.5f ? 4.0f * p - 1.0f : 3.0f - 4.0f * p; break;
+            case kShapeSawUp:   lfoValue_ = 2.0f * p - 1.0f; break;
+            case kShapeSawDown: lfoValue_ = 1.0f - 2.0f * p; break;
+            case kShapeSquare:  lfoValue_ = p < 0.5f ? 1.0f : -1.0f; break;
+            case kShapeSH:      lfoValue_ = lfoHeld_; break;
+            default:            lfoValue_ = std::sin(6.2831853f * p); break;
+        }
+    }
+
+    // Drive, Width, Mix (0..1) as the effect uses them: the knob, plus the LFO when it swings that one.
+    float fxKnob(int param, int lfoTarget) const
+    {
+        float v = get(param) * 0.01f;
+        if (getInt(kLfoTarget) == lfoTarget) v += 0.5f * get(kLfoDepth) * 0.01f * lfoValue_;
+        return mpc::clamp(v, 0.0f, 1.0f);
+    }
+
     FxSetup fxSetup()
     {
         FxSetup f;
@@ -659,7 +747,7 @@ private:
         const float sr = (float)sampleRate_;
         const float loHz = lowHz_, hiHz = std::fmin(highHz_, 0.4f * sr);
         const int edge = getInt(kFxEdge);
-        const float width = get(kFxWidth) * 0.01f;
+        const float width = fxKnob(kFxWidth, kLfoWidth);
         const int span = hi - lo + 1;
         const int reach = (int)std::lround(width * (float)((edge == kEdgeBoth ? span / 2 : span) - 1));   // extra bands
         auto lowEdge  = [&](int& a, int& z) { a = lo; z = std::min(hi, lo + ((weight_[lo] < 0.5f && lo < hi) ? 1 : 0) + std::max(reach, 0)); };
@@ -679,9 +767,9 @@ private:
             f.groups = 1;
             highEdge(f.b0[0], f.b1[0]); f.hz[0] = hiHz;
         }
-        f.drive = get(kFxDrive) * 0.01f;
+        f.drive = fxKnob(kFxDrive, kLfoDrive);
         f.tail = (int)(get(kFxTail) * 0.001f * sr);
-        f.mix = get(kFxMix) * 0.01f;
+        f.mix = fxKnob(kFxMix, kLfoMix);
         f.swell = getInt(kFxTiming) == kTimingRelease;
         if (f.type == kFxBloom && f.hz[0] != fxBloomHz_)
         {
@@ -718,6 +806,7 @@ private:
             fxLevel_[g] = target;
             fxGlowMax_ = std::fmax(fxGlowMax_, target * (0.35f + 0.65f * D));
             fxAmtMax_ = std::fmax(fxAmtMax_, amt);         // how hard the effect works, Mix aside: the icon shakes with it
+            if (amt > 0.01f) fxActiveNow_ = true;
 
             // the source: Bloom the ducked range as it comes in; the others the edge as it is played (after the cut)
             float src[2][32];
@@ -815,7 +904,7 @@ private:
             const float lo = get(kLow), hi = get(kHigh);
             const int edge = getInt(kFxEdge);
             const float span = std::log(hi / lo), band = std::log(2.0f) * 5.0f / 6.0f;
-            const float w = std::fmin(std::fmax(band, get(kFxWidth) * 0.01f * span * (edge == kEdgeBoth ? 0.5f : 1.0f)), span);
+            const float w = std::fmin(std::fmax(band, fxKnob(kFxWidth, kLfoWidth) * span * (edge == kEdgeBoth ? 0.5f : 1.0f)), span);
             if (edge == kEdgeZone || type == kFxBloom) strip(lo, hi, 0);
             else
             {
@@ -823,7 +912,7 @@ private:
                 if (edge == kEdgeBoth) strip(lo, lo * std::exp(w), 1);
             }
             // brightness: Mix, in kFxBright steps (0%: faint, 100%: full)
-            const int bright = mpc::clamp((int)(get(kFxMix) * 0.01f * kFxBright), 0, kFxBright - 1);
+            const int bright = mpc::clamp((int)(fxKnob(kFxMix, kLfoMix) * kFxBright), 0, kFxBright - 1);
             // shake: from 10% of the effect's strength (Mix aside), 4 sizes up to 100%; it swings to one side and
             // the other every 2 updates (12.5 times a second, slow enough for the MPC's screen to show)
             int shake = 0;
@@ -1153,6 +1242,11 @@ private:
     float fxPeak_[2] = {};                     // the recent peak of each group's cut (Timing Release)
     float fxTail_[2] = {};                     // each group's strength as Tail holds it
     int fxTailLeft_[2] = {};                   // samples of Tail left
+    double lfoPhase_ = 0.0, lfoCycle_ = -1.0;  // the LFO: phase in cycles, the cycle S&H last sampled
+    float lfoValue_ = 0.0f, lfoHeld_ = 0.0f;   // its value this block (-1..1), S&H's held value
+    uint32_t lfoRand_ = 22222u;
+    mpc::Transport transport_;                 // this block's transport (tempo, song position)
+    bool fxActiveNow_ = false;                 // the effect played in this block (amount > 1%): the LFO runs
     float fxHoldCount_[2] = {}, fxHold_[2][2] = {};   // Crush: samples left to hold, the held values
     Biquad fxHp_[2][2];
     float fxBloomHz_ = -1.0f, fxGlowMax_ = 0.0f, fxAmtMax_ = 0.0f;

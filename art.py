@@ -475,16 +475,16 @@ def key_strip_bands(path):
 
 
 # ---- FX page ---------------------------------------------------------------------------------------------------
-FX_DISPLAY = (13, 35, 1254, 265)          # the FX page display: rows 1-2 (its knobs are rows 3-4)
-FXD = (33, 60, 727, 140)                    # the effect's name and description, left of the sketch
-FGX, FGY, FGW, FGH = 33, 248, 440, 18       # the small strength bar (follows FX Glow)
+FX_DISPLAY = (13, 35, 1254, 120)          # the FX page display: row 1 (its knobs are rows 2-4: LFO, Effect, Amount)
+FXD = (33, 42, 580, 80)                     # the effect's name and description, left of the sketch
+FGX, FGY, FGW, FGH = 180, 128, 400, 14      # the small strength bar (follows FX Glow), its label left of it
 FX_FRAMES = 32
 # The sketch (right half of the display): the ducked zone between Low and High and the effect's icon on it,
 # which shakes while the effect is heard and glows brighter with Mix.
-SKX, SKY_, SKW, SKH = 780, 50, 467, 240     # its panel, page coordinates
-PX, PY, PW, PH = SKX + 14, SKY_ + 14, SKW - 28, 182   # the plot: 439 x 182; frequency labels under it
-Z_TOP, Z_DUCK = 28, PH - 44                 # inside the plot: the level before the cut, the ducked level
-ICON_W, ICON_H = 18, 64                     # one slot of the icon strip (shared by all 24 slots)
+SKX, SKY_, SKW, SKH = 780, 40, 467, 112     # its panel, page coordinates
+PX, PY, PW, PH = SKX + 14, SKY_ + 6, SKW - 28, 82    # the plot: 439 x 82; frequency labels under it
+Z_TOP, Z_DUCK = 12, PH - 20                 # inside the plot: the level before the cut, the ducked level
+ICON_W, ICON_H = 18, 44                     # one slot of the icon strip (shared by all 24 slots)
 SLOT_X0 = PX + 3                            # slot k at SLOT_X0 + 18 k: 24 x 18 = 432 px across the plot
 ICON_CY = PY + (Z_TOP + Z_DUCK) // 2        # icon centre, page y
 ICON_POS = 24                               # icon positions across the plot (must match the plugin)
@@ -539,7 +539,7 @@ def _sketch_base(c):
     c.polygon([(PX, PY + Z_TOP), (PX + PW, PY + Z_TOP), (PX + PW, PY + PH), (PX, PY + PH)], fill=A.with_alpha(CUT, 55))
     c.line([(PX, PY + Z_TOP), (PX + PW, PY + Z_TOP)], A.with_alpha(CUT, 150), 1.5)   # before the cut
     c.line([(PX, PY + Z_DUCK), (PX + PW, PY + Z_DUCK)], CUT, 2.5)                    # ducked
-    _freq_labels(c, PX, PW, PY + PH + 6, 16, [(20, "20"), (100, "100"), (1000, "1k"), (10000, "10k"), (20000, "20k")])
+    _freq_labels(c, PX, PW, PY + PH + 3, 13, [(20, "20"), (100, "100"), (1000, "1k"), (10000, "10k"), (20000, "20k")])
 
 
 def sketch_mask(path, low_side):
@@ -606,8 +606,9 @@ def fx_page(path):
     _bg(c)
     _display(c, FX_DISPLAY, "Edge FX")
     _sketch_base(c)
-    c.text("EFFECT LEVEL", FGX, FGY - 24, 16, MUTED, "SemiBold")
+    c.text("EFFECT LEVEL", 33, FGY - 2, 14, MUTED, "SemiBold")
     c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=5, fill="ff000000", outline="30ffffff")
+    _row_panel(c, A.row_rect(1, 0, 3, pad=ROW_PAD), "LFO")
     _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Effect")
     _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Amount")
     _live_panel(c)
@@ -618,13 +619,13 @@ def fx_desc(path, kind):
     x, y, w, h = FXD
     c = A.Canvas(w, h)
     title, line1, line2 = FX_TEXT[kind]
-    c.text(title, 0, 4, 32, PINK if kind != "off" else MUTED, "SemiBold")
-    c.text(line1, 0, 58, 22, INK)
-    c.text(line2, 0, 96, 18, MUTED)
+    c.text(title, 0, 0, 24, PINK if kind != "off" else MUTED, "SemiBold")
+    c.text(line1, 0, 32, 19, INK)
+    c.text(line2, 0, 58, 15, MUTED)
     c.save(path)
 
 
-TMX, TMY, TMW, TMH = SKX + SKW - 14 - 150, SKY_ + 8, 150, 50   # the Timing mini graph, top right of the sketch
+TMX, TMY, TMW, TMH = 615, 42, 140, 46      # the Timing mini graph, right of the description (clear of the sketch)
 
 
 def fx_timing(path, release):
@@ -633,9 +634,9 @@ def fx_timing(path, release):
     w, h = TMW, TMH
     c = A.Canvas(w, h)
     c.panel((0, 0, w, h), radius=8, fill="e0050407", outline="40ffffff")
-    x0, x1, x2, x3, top, bot = 10, 26, 58, 140, 20, h - 8
+    x0, x1, x2, x3, top, bot = 8, 20, 44, w - 8, 21, h - 6
     def fall(x):
-        return top + (bot - top) * (1 - math.exp(-(x - x2) / 22.0))
+        return top + (bot - top) * (1 - math.exp(-(x - x2) / 18.0))
     env = [(x0, bot), (x1, top), (x2, top)] + [(x, fall(x)) for x in range(x2, x3 + 1, 4)]
     c.line(env, A.with_alpha(CUT, 170), 2.0)
     if release:
@@ -646,7 +647,7 @@ def fx_timing(path, release):
         lit = [(x0, bot), (x1, top), (x2, top)]
         c.polygon(lit + [(x2, bot)], fill=A.with_alpha(PINK, 70))
         c.line(lit, PINK, 3.0, glow=2.5)
-    c.text("ON RELEASE" if release else "ON HIT", w - 8, 3, 13, INK, "SemiBold", "ra")
+    c.text("ON RELEASE" if release else "ON HIT", w - 7, 2, 12, INK, "SemiBold", "ra")
     c.save(path)
 
 

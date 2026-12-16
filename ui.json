@@ -1221,9 +1221,9 @@
         {
           "image": "fx_off.png",
           "x": 33,
-          "y": 60,
-          "w": 727,
-          "h": 140,
+          "y": 42,
+          "w": 580,
+          "h": 80,
           "visibleWhen": {
             "param": "FX",
             "choice": "Off"
@@ -1232,9 +1232,9 @@
         {
           "image": "fx_drive.png",
           "x": 33,
-          "y": 60,
-          "w": 727,
-          "h": 140,
+          "y": 42,
+          "w": 580,
+          "h": 80,
           "visibleWhen": {
             "param": "FX",
             "choice": "Drive"
@@ -1243,9 +1243,9 @@
         {
           "image": "fx_bloom.png",
           "x": 33,
-          "y": 60,
-          "w": 727,
-          "h": 140,
+          "y": 42,
+          "w": 580,
+          "h": 80,
           "visibleWhen": {
             "param": "FX",
             "choice": "Bloom"
@@ -1254,9 +1254,9 @@
         {
           "image": "fx_ring.png",
           "x": 33,
-          "y": 60,
-          "w": 727,
-          "h": 140,
+          "y": 42,
+          "w": 580,
+          "h": 80,
           "visibleWhen": {
             "param": "FX",
             "choice": "Ring"
@@ -1265,9 +1265,9 @@
         {
           "image": "fx_crush.png",
           "x": 33,
-          "y": 60,
-          "w": 727,
-          "h": 140,
+          "y": 42,
+          "w": 580,
+          "h": 80,
           "visibleWhen": {
             "param": "FX",
             "choice": "Crush"
@@ -1275,19 +1275,19 @@
         },
         {
           "image": "fx_glow.png",
-          "x": 33,
-          "y": 248,
-          "w": 440,
-          "h": 18,
+          "x": 180,
+          "y": 128,
+          "w": 400,
+          "h": 14,
           "param": "FX Glow",
           "frames": 32
         },
         {
           "image": "fx_mask_lo.png",
           "x": 794,
-          "y": 64,
+          "y": 46,
           "w": 439,
-          "h": 182,
+          "h": 82,
           "param": "Low",
           "frames": 24,
           "visibleWhen": {
@@ -1298,9 +1298,9 @@
         {
           "image": "fx_mask_hi.png",
           "x": 794,
-          "y": 64,
+          "y": 46,
           "w": 439,
-          "h": 182,
+          "h": 82,
           "param": "High",
           "frames": 24,
           "visibleWhen": {
@@ -1311,225 +1311,225 @@
         {
           "image": "fx_icon.png",
           "x": 797,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 1",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 815,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 2",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 833,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 3",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 851,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 4",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 869,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 5",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 887,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 6",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 905,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 7",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 923,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 8",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 941,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 9",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 959,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 10",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 977,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 11",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 995,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 12",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1013,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 13",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1031,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 14",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1049,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 15",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1067,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 16",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1085,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 17",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1103,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 18",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1121,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 19",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1139,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 20",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1157,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 21",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1175,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 22",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1193,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 23",
           "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 1211,
-          "y": 115,
+          "y": 61,
           "w": 18,
-          "h": 64,
+          "h": 44,
           "param": "FX Icon 24",
           "frames": 217
         },
         {
           "image": "fx_timing_hit.png",
-          "x": 1083,
-          "y": 58,
-          "w": 150,
-          "h": 50,
+          "x": 615,
+          "y": 42,
+          "w": 140,
+          "h": 46,
           "visibleWhen": {
             "param": "Timing",
             "choice": "Hit"
@@ -1537,10 +1537,10 @@
         },
         {
           "image": "fx_timing_rel.png",
-          "x": 1083,
-          "y": 58,
-          "w": 150,
-          "h": 50,
+          "x": 615,
+          "y": 42,
+          "w": 140,
+          "h": 46,
           "visibleWhen": {
             "param": "Timing",
             "choice": "Release"
@@ -1563,10 +1563,41 @@
         "empty",
         "empty",
         "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
+        {
+          "param": "LFO",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Shape",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Rate",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "param": "Depth",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
         {
           "param": "FX",
           "widget": "knob",
