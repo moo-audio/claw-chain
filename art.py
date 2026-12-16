@@ -16,7 +16,7 @@ MAIN: the Setup column, and a monitor over the other three columns.
   key_strip.png      25 frames: the key level meter, -60 .. 0 dB                        (follows Key Level)
   cut_strip.png      25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
   status_strip.png    4 frames: No Key / Linked / Sending / Link Busy                (follows Status)
-  mode_icons.png      2 frames: Target (claw marks through a band) | Key (a speaker sending waves) (follows Mode)
+  mode_icons.png      2 frames: Target (an envelope that dips and recovers) | Key (a speaker sending waves) (follows Mode)
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
@@ -482,10 +482,14 @@ MIX, MIY, MIW, MIH = 38, 152, 248, 36       # mode icons, under the Mode switch'
 
 
 def _icon_target(c, cx, cy, col):
-    """Target: a band of the spectrum with claw marks through it: this track gets carved."""
-    c.panel((cx - 16, cy - 8, 32, 16), radius=4, fill=A.with_alpha(col, 70), outline=A.with_alpha(col, 200))
-    for dx in (-7, 0, 7):
-        c.line([(cx + dx + 4, cy - 13), (cx + dx - 4, cy + 13)], col, 2.6)
+    """Target: the cut's envelope: the level runs flat, drops when the key hits and comes back (release)."""
+    top, bot = cy - 8, cy + 10
+    pts = [(cx - 24, top), (cx - 13, top), (cx - 9, bot)]
+    for i in range(1, 15):
+        t = i / 14
+        pts.append((cx - 9 + 33 * t, bot - (bot - top) * (1 - math.exp(-3.2 * t)) / (1 - math.exp(-3.2))))
+    c.polygon(pts + [(cx + 24, cy + 14), (cx - 24, cy + 14)], fill=A.with_alpha(col, 60))
+    c.line(pts, col, 3.0)
 
 
 def _icon_key(c, cx, cy, col):
