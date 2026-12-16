@@ -484,11 +484,12 @@ FX_FRAMES = 32
 SKX, SKY_, SKW, SKH = 780, 50, 467, 240     # its panel, page coordinates
 PX, PY, PW, PH = SKX + 14, SKY_ + 14, SKW - 28, 182   # the plot: 439 x 182; frequency labels under it
 Z_TOP, Z_DUCK = 28, PH - 44                 # inside the plot: the level before the cut, the ducked level
-ICON_W, ICON_H = 84, 64                     # one icon picture (shared by all positions)
+ICON_W, ICON_H = 18, 64                     # one slot of the icon strip (shared by all 24 slots)
+SLOT_X0 = PX + 3                            # slot k at SLOT_X0 + 18 k: 24 x 18 = 432 px across the plot
 ICON_CY = PY + (Z_TOP + Z_DUCK) // 2        # icon centre, page y
 ICON_POS = 24                               # icon positions across the plot (must match the plugin)
-SHAKE = (0, 4, -4, 10, -10)                 # x offsets: still, a little right / left, a lot right / left
-BRIGHT = (95, 175, 255)                     # icon alpha by Mix: up to 33%, up to 66%, above
+SHAKE = (0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6.5, -6.5)   # pattern shifts: still, then 4 sizes to the right / left
+BRIGHT = (28, 70, 115, 160, 210, 255)       # icon alpha by Mix, 6 steps from 0% to 100%
 MASK_FRAMES = 24
 FX_COVER_Y = 0
 FX_TEXT = {
@@ -557,21 +558,43 @@ def sketch_mask(path, low_side):
     A.film_strip(frames, path)
 
 
+def _fx_pattern(c, kind, x0, x1, cy, alpha, phase):
+    """The effect's pattern, period 18 px (one slot), from x0 to x1, shifted by `phase` px: tiles seamlessly."""
+    col = A.with_alpha(PINK, alpha)
+    lw, gl = 3.0, 1.5 + 3.0 * alpha / 255
+    P = 18
+    start = math.floor((x0 - phase) / P) - 1
+    for n in range(start, start + int((x1 - x0) / P) + 3):
+        bx = n * P + phase
+        if kind == "drive":
+            c.line([(bx, cy + 12), (bx + 4.5, cy - 12), (bx + 9, cy + 12), (bx + 13.5, cy - 12), (bx + 18, cy + 12)], col, lw, glow=gl)
+        elif kind == "bloom":
+            for dx, hgt in ((3, 40), (9, 26), (15, 15)):
+                c.line([(bx + dx, cy + 20), (bx + dx, cy + 20 - hgt)], col, lw + 0.6, glow=gl)
+        elif kind == "ring":
+            for dx, hgt in ((4.5, 36), (13.5, 20)):
+                c.line([(bx + dx, cy + 18), (bx + dx, cy + 18 - hgt)], col, lw + 0.6, glow=gl)
+        elif kind == "crush":
+            pts = []
+            for k, yy in enumerate((-12, 6, -4)):
+                pts += [(bx + 6 * k, cy + yy), (bx + 6 * k + 6, cy + yy)]
+            c.line(pts, col, lw, glow=gl)
+
+
 def icon_x(k):
-    """Page x of the icon picture at position k (0..ICON_POS-1): centred on its frequency, kept inside the plot."""
-    cx = PX + min(max(k / (ICON_POS - 1) * PW, ICON_W / 2 - 6), PW - ICON_W / 2 + 6)
-    return int(round(cx - ICON_W / 2))
+    """Page x of slot k (0..ICON_POS-1)."""
+    return SLOT_X0 + ICON_W * k
 
 
 def sketch_icon(path):
-    """One picture for every position: frame 0 empty, then per effect (Drive, Bloom, Ring, Crush) x brightness
-    (Mix) x shake, as the plugin numbers them."""
+    """One slot picture for all 24 slots: frame 0 empty, then per effect (Drive, Bloom, Ring, Crush) x brightness
+    (Mix) x shake, as the plugin numbers them. Neighbouring lit slots join into one strip of pattern."""
     frames = [A.Canvas(ICON_W, ICON_H)]
     for kind in ("drive", "bloom", "ring", "crush"):
         for alpha in BRIGHT:
             for dx in SHAKE:
                 c = A.Canvas(ICON_W, ICON_H)
-                _fx_glyph(c, kind, ICON_W / 2 + dx, ICON_H / 2, alpha)
+                _fx_pattern(c, kind, 0, ICON_W, ICON_H / 2, alpha, dx)
                 frames.append(c)
     A.film_strip(frames, path)
 

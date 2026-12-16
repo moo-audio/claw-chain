@@ -1309,219 +1309,219 @@
         },
         {
           "image": "fx_icon.png",
-          "x": 788,
+          "x": 797,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 1",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 788,
+          "x": 815,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 2",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 790,
+          "x": 833,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 3",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 809,
+          "x": 851,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 4",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 828,
+          "x": 869,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 5",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 847,
+          "x": 887,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 6",
-          "frames": 61
-        },
-        {
-          "image": "fx_icon.png",
-          "x": 867,
-          "y": 115,
-          "w": 84,
-          "h": 64,
-          "param": "FX Icon 7",
-          "frames": 61
-        },
-        {
-          "image": "fx_icon.png",
-          "x": 886,
-          "y": 115,
-          "w": 84,
-          "h": 64,
-          "param": "FX Icon 8",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
           "x": 905,
           "y": 115,
-          "w": 84,
+          "w": 18,
+          "h": 64,
+          "param": "FX Icon 7",
+          "frames": 217
+        },
+        {
+          "image": "fx_icon.png",
+          "x": 923,
+          "y": 115,
+          "w": 18,
+          "h": 64,
+          "param": "FX Icon 8",
+          "frames": 217
+        },
+        {
+          "image": "fx_icon.png",
+          "x": 941,
+          "y": 115,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 9",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 924,
+          "x": 959,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 10",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 943,
+          "x": 977,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 11",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 962,
+          "x": 995,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 12",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 981,
+          "x": 1013,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 13",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1000,
+          "x": 1031,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 14",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1019,
+          "x": 1049,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 15",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1038,
+          "x": 1067,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 16",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1057,
+          "x": 1085,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 17",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1076,
+          "x": 1103,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 18",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1096,
+          "x": 1121,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 19",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1115,
+          "x": 1139,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 20",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1134,
+          "x": 1157,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 21",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1153,
+          "x": 1175,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 22",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1155,
+          "x": 1193,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 23",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_icon.png",
-          "x": 1155,
+          "x": 1211,
           "y": 115,
-          "w": 84,
+          "w": 18,
           "h": 64,
           "param": "FX Icon 24",
-          "frames": 61
+          "frames": 217
         },
         {
           "image": "fx_timing_hit.png",

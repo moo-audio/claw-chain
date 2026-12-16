@@ -77,7 +77,9 @@ enum ParamIndex
     kOutput = 0,   // dB, "Level": Target: its output level. Key: no effect (hidden there): the key goes into the Link
                    // at its own level, and each Target's Threshold sets how sensitive it is. Harmless parameter 0.
     kAmount,       // %, how deep a loud key cuts: 20% ~4 dB, 50% ~12 dB, 75% ~24 dB, 100% the band gone
-    kMaxCut,       // unused (was Max Cut; Amount sets the depth now). Kept: projects store parameters by index
+    kMaxCut,       // hidden (was Max Cut; Amount sets the depth now). Programs use it to carry their Edge FX setting
+                   // (see kProgramFx): the FX parameters lie far past the programs' range, which must not reach Mode
+                   // or Link. After a program loads, reset() applies that FX setting and sets this back to 0.
     kThreshold,    // dB, key level (inside Low..High) where the cut starts; full depth 18 dB above
     kLow,          // Hz, lower edge of the ducked band
     kHigh,         // Hz, upper edge of the ducked band
@@ -109,8 +111,9 @@ enum ParamIndex
     // Unused since the sketch draws its icon per position (kFxIcon0); kept, projects store parameters by index.
     kFxIconHi, kFxIconLo, kFxIconMid,
     kFxWidth,      // %, how wide an edge is: 0 one band (5/6 octave) at the edge, 100 all of Low..High from it
-    // The FX page sketch: one icon picture per position across it (read-only). 0 = no icon there, else
-    // 1 + ((FX - 1) x 3 + brightness (Mix)) x 5 + shake (0 still, 1 / 2 a little right / left, 3 / 4 a lot).
+    // The FX page sketch: 24 slots across it, each showing a piece of the effect's pattern or nothing, so the icon
+    // stretches over the part of the range the effect works on (read-only). 0 = nothing there, else
+    // 1 + ((FX - 1) x 6 + brightness (Mix)) x 9 + shake (0 still, then 4 sizes: right, left).
     kFxIcon0,
     kNumParams = kFxIcon0 + 24
 };
@@ -144,11 +147,26 @@ constexpr float kFxFullCutDb = 12.0f;    // Edge FX: a cut this deep (or deeper)
 constexpr float kFxMidHz     = 632.0f;   // the middle of the spectrum (log): the "inner" edge is the one nearer to it
 constexpr int   kFxGlowSteps = 32;
 constexpr int   kFxIconPos = 24;           // icon positions across the FX page sketch (= the kFxIcon params)
-constexpr int   kFxIconFrames = 1 + 4 * 3 * 5;   // none, then 4 effects x 3 brightnesses x 5 shakes
+constexpr int   kFxBright = 6;             // icon brightness steps (Mix)
+constexpr int   kFxShakeSizes = 4;         // icon shake sizes (the effect's strength); each to the right and left
+constexpr int   kFxShakes = 1 + 2 * kFxShakeSizes;
+constexpr int   kFxIconFrames = 1 + 4 * kFxBright * kFxShakes;   // none, then 4 effects x brightness x shake
 constexpr float kShapeFloor  = 0.7f;     // every band inside Low..High gets at least 70% of the cut (more as Amount rises)
 constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
-constexpr double kCatIdleSeconds = 4.0;   // at rest, the cat changes its picture this often
+constexpr double kCatIdleSeconds = 4.0;
+
+// The Edge FX setting each built-in program carries (in parameter 2, see kMaxCut): FX, Edge, Drive, Follow, Mix,
+// Timing, Width. Number 1 = no effect, every FX knob at its default.
+struct ProgramFx { int fx, edge; float drive, follow, mix; int timing; float width; };
+constexpr ProgramFx kProgramFx[] = {
+    { 0, 0,  0,   0,   0, 0,  0 },     // 0: unused (parameter 2 at 0 = nothing to apply)
+    { 0, 0, 50, 100,  50, 0,  0 },     // 1: no effect
+    { 1, 0, 65, 100,  60, 0, 35 },     // 2: Drive on the top edge, a bit wide, on the hit
+    { 3, 1, 55, 100,  45, 1, 20 },     // 3: Ring on both edges, swelling on the release
+    { 2, 2, 60, 100,  55, 0,  0 },     // 4: Bloom: the ducked bass comes back as overtones
+};
+constexpr int kNumProgramFx = (int)(sizeof(kProgramFx) / sizeof(kProgramFx[0]));   // at rest, the cat changes its picture this often
 // Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
 // move the column only part of the way; bigger rises show at once, bigger falls go at most kSpecDropDb per update,
 // so a column is gone ~0.2 s after its sound stops: smooth, but no false tail.
@@ -200,8 +218,8 @@ public:
         using namespace mpc;
         // "Level" (id "output"): a Target's output level; on a Source the level its key goes into the Link at.
         addParam(floatParam("output",  "Level",    -24.0f, 12.0f, 0.0f, "", 1));
-        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 50.0f, "", 0));
-        addParam(floatParam("maxcut",  "Unused",      0.0f, kMeterMaxCutDb, 18.0f, "", 1));   // was Max Cut
+        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 70.0f, "", 0));
+        addParam(floatParam("maxcut",  "Unused",      0.0f, kMeterMaxCutDb, 0.0f, "", 1));    // was Max Cut
         addParam(floatParam("thresh",  "Threshold", -60.0f, 0.0f, -40.0f, "", 1));
         addParam(logParam  ("low",     "Low",        20.0f, 20000.0f, 20.0f, "", 0));
         addParam(logParam  ("high",    "High",       20.0f, 20000.0f, 630.0f, "", 0));
@@ -231,7 +249,7 @@ public:
         // The mascot on the main page (appended). Target: how hard the cat punches = the cut relative to Max Cut, so it is
         // the hardest punch at Max Cut. Source: how hard it grooves = the key level. 32 steps = the 32 frames of its picture.
         addParam(intParam("duck", "Cat",   /* id stays "duck" */ 0, kDuckFrames - 1, 0));
-        // Edge FX (appended). Not part of the programs: a preset does not switch the effect on or off.
+        // Edge FX (appended). Past the programs' range: programs set it through kProgramFx.
         addParam(choiceParam("fx",      "FX",     {"Off", "Drive", "Bloom", "Ring", "Crush"}, kFxOff));
         addParam(choiceParam("fxedge",  "Edge",   {"Top", "Both", "Zone"}, kEdgeTop));
         addParam(floatParam("fxdrive",  "Drive",  0.0f, 100.0f, 50.0f, "", 0));
@@ -261,16 +279,19 @@ public:
         snapIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         snapOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
 
-        // Built-in programs: Output..Listen only (see enum). Unlisted values = defaults.
-        auto program = [this](const char* name, std::initializer_list<std::pair<int, float>> overrides)
+        // Built-in programs: Output..Listen only (see enum), plus their Edge FX setting (kProgramFx, carried in
+        // parameter 2). Unlisted values = defaults; no FX setting given = no effect.
+        auto program = [this](const char* name, std::initializer_list<std::pair<int, float>> overrides, int fx = 1)
         {
             std::vector<float> v((size_t)kProgramParams);
             for (int i = 0; i < kProgramParams; ++i) v[(size_t)i] = param(i).def;
             for (const auto& o : overrides) v[(size_t)o.first] = o.second;
+            v[(size_t)kMaxCut] = (float)fx;
             addProgram(name, std::move(v));
         };
-        // Program 0 is what the MPC selects when the plugin is inserted, so it equals the parameter defaults.
-        program("Kick vs Bass", {});   // from the very bottom (20 Hz) to the middle of the range (630 Hz)
+        // Program 0 is what the MPC selects when the plugin is inserted, so it equals the parameter defaults (and
+        // no effect).
+        program("Kick vs Bass", {});   // from the very bottom (20 Hz) to the middle of the range (630 Hz), Amount 70
         // Amount alone sets how deep it goes (see amountToCutDb).
         program("Make Room",    {{kAmount, 55}, {kThreshold, -40}, {kLow, 60}, {kHigh, 4000},
                                  {kAttack, 5}, {kRelease, 150}});
@@ -284,6 +305,11 @@ public:
                                  {kAttack, 2}, {kRelease, 250}});
         program("Gentle Glue",  {{kAmount, 30}, {kThreshold, -45}, {kLow, 80}, {kHigh, 8000},
                                  {kAttack, 15}, {kRelease, 300}});
+        // With an Edge FX
+        program("Gritty Bass",  {{kAmount, 65}, {kLow, 20}, {kHigh, 500}, {kRelease, 120}}, 2);
+        program("Ring Pump",    {{kAmount, 60}, {kThreshold, -40}, {kLow, 60}, {kHigh, 2500},
+                                 {kAttack, 3}, {kRelease, 200}}, 3);
+        program("Bloom Bass",   {{kAmount, 85}, {kLow, 20}, {kHigh, 315}, {kAttack, 1}, {kRelease, 140}}, 4);
     }
 
     ~ClawSidechain() override { releaseLink(); }
@@ -309,6 +335,16 @@ public:
         // The SDK calls reset() on the audio thread after a program change or a state load. Its setProgram() sets
         // the values but does not tell the host, so the knobs on screen would stay where they were: tell it here.
         notifyKnobsPending_ = true;
+        // a program just loaded: apply the Edge FX setting it carries, then clear it, so a saved project (which
+        // keeps parameter 2 at 0) never has its own FX settings replaced
+        const int pfx = (int)std::lround(get(kMaxCut));
+        if (pfx >= 1 && pfx < kNumProgramFx && std::fabs(get(kMaxCut) - (float)pfx) < 0.05f)
+        {
+            const ProgramFx& f = kProgramFx[pfx];
+            set(kFx, (float)f.fx); set(kFxEdge, (float)f.edge); set(kFxDrive, f.drive); set(kFxFollow, f.follow);
+            set(kFxMix, f.mix); set(kFxTiming, (float)f.timing); set(kFxWidth, f.width);
+        }
+        set(kMaxCut, 0.0f);
         bank_.reset();
         keyBank_.reset();
         for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; }
@@ -571,7 +607,7 @@ private:
             }
         }
         ringPos_ += (uint32_t)n;
-        if (fx.type == kFxOff) { fxGlowMax_ = 0.0f; for (int g = 0; g < 2; ++g) fxLevel_[g] = 0.0f; }
+        if (fx.type == kFxOff) { fxGlowMax_ = 0.0f; fxAmtMax_ = 0.0f; for (int g = 0; g < 2; ++g) fxLevel_[g] = 0.0f; }
         updateMeters(n, keyPeak, grMax, linked ? kStatusLinked : kStatusNoSource);
         spectrumStep(linked ? &L : nullptr, false);
     }
@@ -665,6 +701,7 @@ private:
             const float w0 = fxLevel_[g], dw = (target - w0) / (float)m;
             fxLevel_[g] = target;
             fxGlowMax_ = std::fmax(fxGlowMax_, target * (0.35f + 0.65f * D));
+            fxAmtMax_ = std::fmax(fxAmtMax_, amt);         // how hard the effect works, Mix aside: the icon shakes with it
 
             // the source: Bloom the ducked range as it comes in; the others the edge as it is played (after the cut)
             float src[2][32];
@@ -741,43 +778,51 @@ private:
 
     // The FX page sketch: which icon (FX) goes where (Edge, Width, and Low / High as set), how bright (Mix), and how
     // hard it shakes (how much of the effect is heard right now; still with Live view Off).
-    void publishFxIcons(float glowNow)
+    void publishFxIcons(float amtNow)
     {
-        int at[2] = { -1, -1 };
+        bool on[kFxIconPos] = {};
         const int type = getInt(kFx);
         int frame = 0;
         if (type != kFxOff && getInt(kMode) == kModeTarget)
         {
-            auto pos = [](float hz) {
+            // the sketch is kFxIconPos slots across 20 Hz..20 kHz; the icon is a strip of pattern over every slot the
+            // effect works on: one band (5/6 octave) at the edge, wider with Width (Both: each edge up to the middle)
+            auto slot = [](float hz) {
                 const float n = std::log(mpc::clamp(hz, 20.0f, 20000.0f) / 20.0f) / std::log(1000.0f);
-                return (int)std::lround(n * (kFxIconPos - 1));
+                return mpc::clamp((int)(n * kFxIconPos), 0, kFxIconPos - 1);
+            };
+            auto strip = [&](float fa, float fb, int s) {          // slots of fa..fb, at least 3, grown inward
+                int a = slot(fa), b = slot(fb);
+                while (b - a < 2) { if (s > 0 && b < kFxIconPos - 1) ++b; else if (a > 0) --a; else ++b; }
+                for (int k = a; k <= b; ++k) on[k] = true;
             };
             const float lo = get(kLow), hi = get(kHigh);
             const int edge = getInt(kFxEdge);
-            // in the middle of the part the effect works on: one band (5/6 octave) at the edge, wider with Width
-            // (Both: each edge up to the middle of Low..High)
             const float span = std::log(hi / lo), band = std::log(2.0f) * 5.0f / 6.0f;
             const float w = std::fmin(std::fmax(band, get(kFxWidth) * 0.01f * span * (edge == kEdgeBoth ? 0.5f : 1.0f)), span);
-            if (edge == kEdgeZone || type == kFxBloom) at[0] = pos(std::sqrt(lo * hi));
+            if (edge == kEdgeZone || type == kFxBloom) strip(lo, hi, 0);
             else
             {
-                at[0] = pos(hi * std::exp(-0.5f * w));
-                if (edge == kEdgeBoth) at[1] = pos(lo * std::exp(0.5f * w));
+                strip(hi * std::exp(-w), hi, -1);
+                if (edge == kEdgeBoth) strip(lo, lo * std::exp(w), 1);
             }
-            const float mix = get(kFxMix) * 0.01f;
-            const int bright = mix < 0.34f ? 0 : mix < 0.67f ? 1 : 2;
+            // brightness: Mix, in kFxBright steps (0%: faint, 100%: full)
+            const int bright = mpc::clamp((int)(get(kFxMix) * 0.01f * kFxBright), 0, kFxBright - 1);
+            // shake: from 10% of the effect's strength (Mix aside), 4 sizes up to 100%; it swings to one side and
+            // the other every 2 updates (12.5 times a second, slow enough for the MPC's screen to show)
             int shake = 0;
-            if (getInt(kMeters) == 1 && glowNow >= 0.25f)
+            if (getInt(kMeters) == 1 && amtNow >= 0.10f)
             {
-                fxShakeFlip_ = !fxShakeFlip_;
-                shake = (glowNow < 0.45f ? 1 : 3) + (fxShakeFlip_ ? 0 : 1);
+                const int size = mpc::clamp(1 + (int)((amtNow - 0.10f) / 0.90f * kFxShakeSizes), 1, kFxShakeSizes);
+                fxShakeTick_ = (fxShakeTick_ + 1) & 3;
+                shake = 2 * size - 1 + (fxShakeTick_ < 2 ? 0 : 1);
             }
-            frame = 1 + ((type - 1) * 3 + bright) * 5 + shake;
+            frame = 1 + ((type - 1) * kFxBright + bright) * kFxShakes + shake;
         }
         // these follow the knobs too, not only the audio: told to the host even with Live view Off
         for (int k = 0; k < kFxIconPos; ++k)
         {
-            const int v = (k == at[0] || k == at[1]) ? frame : 0;
+            const int v = on[k] ? frame : 0;
             if (getInt(kFxIcon0 + k) != v) { set(kFxIcon0 + k, (float)v); notifyHostParameterChanged(kFxIcon0 + k); }
         }
     }
@@ -877,7 +922,9 @@ private:
         const float glowNow = mpc::clamp(fxGlowMax_, 0.0f, 1.0f);
         publishStep(kFxGlow, (int)std::lround(glowNow * (kFxGlowSteps - 1)));
         fxGlowMax_ = 0.0f;
-        publishFxIcons(glowNow);
+        const float amtNow = mpc::clamp(fxAmtMax_, 0.0f, 1.0f);
+        fxAmtMax_ = 0.0f;
+        publishFxIcons(amtNow);
         if (getInt(kMeters) == 1 && analyzer_.ready() && specStage_ == 0) specStage_ = 1;   // start a spectrum update
     }
 
@@ -1084,8 +1131,8 @@ private:
     float fxPeak_[2] = {};                     // the recent peak of each group's cut (Timing Release)
     float fxHoldCount_[2] = {}, fxHold_[2][2] = {};   // Crush: samples left to hold, the held values
     Biquad fxHp_[2][2];
-    float fxBloomHz_ = -1.0f, fxGlowMax_ = 0.0f;
-    bool fxShakeFlip_ = false;                 // the sketch's icon: which way it shakes this update
+    float fxBloomHz_ = -1.0f, fxGlowMax_ = 0.0f, fxAmtMax_ = 0.0f;
+    int fxShakeTick_ = 0;
 
     int meterInterval_ = 2940, meterCount_ = 0;
     float meterKeyPeak_ = 0.0f, meterGrMax_ = 0.0f;

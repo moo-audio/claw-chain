@@ -544,6 +544,29 @@ int main(int argc, char** argv)
             runFx(1, 1.0f, true, on1, off, glow, peak, false, nullptr, nullptr, 1.0f);
             check(on1 > on0 + 3.0, "FX Drive: Width 100% works on more than Width 0% (dB)", on1, on0);
         }
+        // i) programs: Kick vs Bass is Amount 70 with no effect; Ring Pump brings its Ring setting; going back to
+        //    Kick vs Bass switches the effect off again; Mode and Link stay; parameter 2 is cleared after each
+        {
+            Inst t; t.open(entry);
+            t.e->setParameter(t.e, kMode, 1.0f);
+            t.e->setParameter(t.e, kLink, 5.0f / 7.0f);
+            auto prog = [&](int i) { t.e->dispatcher(t.e, 2 /* effSetProgram */, 0, i, nullptr, 0); t.run(); };
+            auto plain = [&](int id, float max) { return t.e->getParameter(t.e, id) * max; };
+            prog(0);
+            const bool a0 = std::fabs(plain(kAmount, 100) - 70) < 0.5 && plain(kFx, 4) < 0.5;
+            prog(8);                                  // Ring Pump (programs: 7 plain ones, then Gritty Bass, Ring Pump, Bloom Bass)
+            const bool a1 = std::lround(plain(kFx, 4)) == 3 && std::lround(plain(kFxEdge, 2)) == 1 &&
+                            std::lround(plain(kFxTiming, 1)) == 1 && std::fabs(plain(kFxWidth, 100) - 20) < 0.5;
+            const bool keep = std::lround(t.e->getParameter(t.e, kMode)) == 1 && std::fabs(t.e->getParameter(t.e, kLink) - 5.0f / 7.0f) < 0.01;
+            const bool clear = t.e->getParameter(t.e, 2) < 0.001f;
+            prog(0);
+            const bool a2 = plain(kFx, 4) < 0.5 && std::lround(plain(kFxTiming, 1)) == 0;
+            const bool ok = a0 && a1 && a2 && keep && clear;
+            std::printf("%s  %-58s %d %d %d keep %d clear %d\n", ok ? "PASS" : "FAIL", "Programs: Amount 70 default, FX presets, Mode/Link kept",
+                        a0, a1, a2, keep, clear);
+            if (!ok) ++fails;
+            t.close();
+        }
         // h) the cat at rest: with no key it shows the three rest pictures (frames 0..2) in turn, every few seconds
         {
             Inst t; t.open(entry);
@@ -561,8 +584,9 @@ int main(int argc, char** argv)
             if (!ok) ++fails;
             t.close();
         }
-        // g) the FX page sketch: with Drive on the top edge of 20..630 Hz exactly one icon is drawn, inside the zone,
-        //    near High; it is a Drive frame; on hits it shakes (its frame changes between updates), between hits not.
+        // g) the FX page sketch: with Drive on the top edge of 20..630 Hz the icon is a strip of 3 slots ending at
+        //    High (slots 9..11); it is a Drive frame; on hits it shakes (its frame changes), between hits not; Mix 30%
+        //    gives a dimmer frame than Mix 100%.
         {
             enum { kFxIcon0 = 123 };
             Inst ks, t; ks.open(entry); t.open(entry);
@@ -572,7 +596,8 @@ int main(int argc, char** argv)
             t.e->setParameter(t.e, kFx, 0.25f);
             t.e->setParameter(t.e, kFxDrive, 0.8f);
             t.e->setParameter(t.e, kFxMix, 1.0f);
-            int shown = 0, where = -1, frameMin = 99, frameMax = -1, changesOn = 0, changesOff = 0, last = -1;
+            int sizeOn = 0, sizeOff = 0;
+            int shown = 0, where = -1, first = 99, frameMin = 999, frameMax = -1, changesOn = 0, last = -1;
             for (long frame = 0; frame < (long)(3 * kSr); frame += kBlock)
             {
                 for (int i = 0; i < kBlock; ++i)
@@ -587,19 +612,21 @@ int main(int argc, char** argv)
                 int n = 0, f = 0;
                 for (int k = 0; k < 24; ++k)
                 {
-                    const int fr = (int)std::lround(t.e->getParameter(t.e, kFxIcon0 + k) * 60);
-                    if (fr) { ++n; where = k; f = fr; }
+                    const int fr = (int)std::lround(t.e->getParameter(t.e, kFxIcon0 + k) * 216);
+                    if (fr) { ++n; where = k; first = std::min(first, k); f = fr; }
                 }
                 shown = std::max(shown, n);
                 if (f) { frameMin = std::min(frameMin, f); frameMax = std::max(frameMax, f); }
                 const double ph = std::fmod(frame / kSr, 0.5);
-                if (last >= 0 && f != last) { if (ph < 0.12) ++changesOn; else if (ph > 0.40 && (f - 1) % 5 != 0) ++changesOff; }   // stopping is fine
+                const int size = f ? ((f - 1) % 9 + 1) / 2 : 0;            // shake size 0..4
+                if (ph > 0.02 && ph < 0.10) sizeOn = std::max(sizeOn, size); else if (ph > 0.42) sizeOff = std::max(sizeOff, size);
+                if (last >= 0 && f != last && ph < 0.12) ++changesOn;
                 last = f;
             }
-            // High 630 Hz, one band (5/6 octave) under it: ~470 Hz -> position round(0.457 x 23) = 11
-            const bool ok = shown == 1 && where == 11 && frameMin >= 1 && frameMax <= 15 && changesOn > 5 && changesOff == 0;
-            std::printf("%s  %-58s pos %d, frames %d..%d, shakes on hits %d, between %d\n", ok ? "PASS" : "FAIL",
-                        "FX sketch: one Drive icon near High, shakes on hits", where, frameMin, frameMax, changesOn, changesOff);
+            // Mix 100%: the brightest Drive frames, 1 + 5 x 9 .. 54
+            const bool ok = shown == 3 && first == 9 && where == 11 && frameMin >= 46 && frameMax <= 54 && changesOn > 3 && sizeOn >= 3 && sizeOff < sizeOn;
+            std::printf("%s  %-58s slots %d..%d, frames %d..%d, shake size on hits %d, between %d\n", ok ? "PASS" : "FAIL",
+                        "FX sketch: Drive strip at High, shakes harder on hits", first, where, frameMin, frameMax, sizeOn, sizeOff);
             if (!ok) ++fails;
             ks.close(); t.close();
         }
