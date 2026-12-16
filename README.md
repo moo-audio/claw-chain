@@ -337,7 +337,7 @@ Gen1 (Live, Live II, One, X, Force) и MPC Sample пока не проверял
   `Moo - VST - Claw Sidechain/` с `plugin.json` (`file32` + `file64`), `version.xml` и `Plugin Skins/TUI.json`.
   Теги не переиспользовать: пересозданный релиз ломает SHA-256 в PR каталога.
 - **Запись каталога:** `docs/catalog/claw-sidechain.json` — её копия уходит PR-ом в `catalog/plugins/claw-sidechain.json`.
-  Картинка в ней ссылается на `catalog-card.png` по тегу `v1.0.0`, не по ветке.
+  Картинка в ней ссылается на `catalog-card.png` по коммиту, не по ветке (правила каталога: тег или коммит).
 - **Verified Gen2:** считается каталогом каждую ночь: у последнего стабильного релиза есть запись в `tested.json`
   (в корне репозитория) с устройством, где в названии есть «Gen2». Gen1 не проверялся, поэтому для Gen1 плагин
   будет просто «Listed».
