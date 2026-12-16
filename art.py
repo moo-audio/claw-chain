@@ -13,6 +13,8 @@ One touch page: three Q-Link columns of controls (Setup, Band, Dynamics) and a d
   key_strip.png     25 frames: the key level meter, -60 .. 0 dB                        (follows Key Level)
   cut_strip.png     25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
   status_strip.png   4 frames: No Source / Linked / Sending / Link Busy                (follows Status)
+  duck_dive.png      32 frames: the duck dives with the cut (Target)                 (follows Duck)
+  duck_quack.png     32 frames: the duck quacks with the key (Source)                (follows Duck)
   source_panel.png   static: what the band view shows in Source mode
 Second page, SPECTRUM: the Band controls and a live 16-band analyzer.
   page_spectrum.png  background: grid, frequency labels, legend
@@ -46,6 +48,8 @@ def find_sdk():
 
 sys.path.insert(0, os.path.join(find_sdk(), "tools"))
 import skin_art as A                      # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import duck                               # noqa: E402  the mascot, drawn in code
 
 OUT = os.path.join(HERE, "assets")
 
@@ -63,7 +67,10 @@ DISP = A.span_rect(3, 3)                    # x 973, y 35, 298 x 579
 BX, BY, BW, BH = 988, 76, 268, 150          # band view
 KX, KY, KW, KH = 988, 300, 268, 36          # key meter
 CX, CY, CW, CH = 988, 380, 268, 36          # cut meter
-SX, SY, SW, SH = 988, 438, 268, 160         # status
+SX, SY, SW, SH = 988, 438, 268, 160         # status + duck panel
+ST_H = 36                                   # status line at the top of it
+DX, DY, DW, DH = SX, SY + ST_H, SW, SH - ST_H  # the duck (follows Duck)
+DUCK_WATER = 98                             # water line inside the duck picture
 F_LO, F_HI = 20.0, 20000.0
 BAND_FRAMES, METER_FRAMES = 64, 25
 
@@ -114,6 +121,8 @@ def page(path, col_titles):
     c.text("12", CX + CW * 0.5, CY - 30, 22, MUTED, "Regular", "ma")
     c.text("24 dB", CX + CW, CY - 30, 22, MUTED, "Regular", "ra")
     c.panel((CX - 2, CY - 2, CW + 4, CH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    # the duck panel: status line on top, the duck's pond below
+    c.panel((SX, SY, SW, SH), radius=12, fill="ff0f0c12", outline="40ffffff", width=1.5)
     c.save(path)
 
 
@@ -151,20 +160,31 @@ def meter_strip(path, w, h, col_a, col_b):
 
 
 def status_strip(path):
-    states = [("NO SOURCE", ["Add a Source on", "this Link"], "ff6a6070"),
-              ("LINKED", ["Key received", "from the Source"], KEY_A),
-              ("SENDING", ["This track is", "the key"], PINK),
-              ("BUSY", ["Another Source", "sends on this Link"], CUT_B)]
+    """The status line at the top of the duck panel: a coloured dot and the state."""
+    states = [("NO SOURCE", "ff6a6070"), ("LINKED", KEY_A), ("SENDING", PINK), ("LINK BUSY", CUT_B)]
     frames = []
-    for title, lines, col in states:
-        c = A.Canvas(SW, SH)
-        c.panel((0, 0, SW, SH), radius=12, fill="ff0f0c12", outline=A.with_alpha(col, 140), width=1.5)
-        c.dot(28, 36, 10, col, glow=6.0)
-        c.text(title, 50, 18, 30, INK, "SemiBold")
-        for i, ln in enumerate(lines):
-            c.text(ln, 18, 72 + i * 32, 22, MUTED)
+    for title, col in states:
+        c = A.Canvas(SW, ST_H)
+        c.dot(22, ST_H / 2 + 2, 8, col, glow=5.0)
+        c.text(title, 40, 6, 24, INK, "SemiBold")
         frames.append(c)
     A.film_strip(frames, path)
+
+
+def duck_strips(dive_path, quack_path, frames=32):
+    """The mascot (duck.py): dives with the cut on a Target, quacks with the key on a Source."""
+    from PIL import Image, ImageDraw
+    mask = Image.new("L", (DW * 4, DH * 4), 0)   # the panel's rounded bottom corners (inset by its 1.5 px outline)
+    ImageDraw.Draw(mask).rounded_rectangle([6, -60, DW * 4 - 7, DH * 4 - 7], radius=11 * 4, fill=255)
+    mask = mask.resize((DW, DH), Image.LANCZOS)
+
+    def clip(img):
+        a = Image.composite(img.getchannel("A"), Image.new("L", img.size, 0), mask)
+        img.putalpha(a)
+        return img
+
+    A.film_strip([clip(duck.frame_dive(i / (frames - 1), DW, DH, DUCK_WATER)) for i in range(frames)], dive_path)
+    A.film_strip([clip(duck.frame_quack(i / (frames - 1), DW, DH, DUCK_WATER)) for i in range(frames)], quack_path)
 
 
 def source_panel(path):
@@ -330,6 +350,7 @@ def main():
     meter_strip(os.path.join(OUT, "key_strip.png"), KW, KH, KEY_A, KEY_B)
     meter_strip(os.path.join(OUT, "cut_strip.png"), CW, CH, CUT_A, CUT_B)
     status_strip(os.path.join(OUT, "status_strip.png"))
+    duck_strips(os.path.join(OUT, "duck_dive.png"), os.path.join(OUT, "duck_quack.png"))
     source_panel(os.path.join(OUT, "source_panel.png"))
     spectrum_page(os.path.join(OUT, "page_spectrum.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)

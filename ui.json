@@ -71,11 +71,37 @@
           "frames": 25
         },
         {
+          "image": "duck_dive.png",
+          "x": 988,
+          "y": 474,
+          "w": 268,
+          "h": 124,
+          "param": "Duck",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "duck_quack.png",
+          "x": 988,
+          "y": 474,
+          "w": 268,
+          "h": 124,
+          "param": "Duck",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
           "image": "status_strip.png",
           "x": 988,
           "y": 438,
           "w": 268,
-          "h": 160,
+          "h": 36,
           "param": "Status",
           "frames": 4
         }

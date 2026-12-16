@@ -82,7 +82,7 @@ enum ParamIndex
     kListen,       // Off / Band (hear only the ducked band) / Key (hear the filtered key)
     kProgramParams,               // ---- programs stop here ----
     kMode = kProgramParams,       // Target / Source
-    kLink,         // 1..8: Source and Target with the same number are a pair
+    kLink,         // "1".."8": Source and Target with the same number are a pair
     kMeters,       // Off / On: update the read-only meters below
     kKeyLevel,     // meter: dB, key level in the band (Target) or input level (Source)
     kReduction,    // meter: dB of cut right now
@@ -93,7 +93,8 @@ enum ParamIndex
                                                            //   (top of the red "cut" zone); 0 outside the band
     kSpecOut0 = kSpecIn0  + moo::SpectrumAnalyzer::kBands, // "Out n": Target: inside the band the level AFTER ducking
                                                            //   + 32 (lit bar); outside it the level as it is (grey bar)
-    kNumParams = kSpecOut0 + moo::SpectrumAnalyzer::kBands
+    kDuck     = kSpecOut0 + moo::SpectrumAnalyzer::kBands, // the duck on the main page: 0..31 (read-only)
+    kNumParams
 };
 
 enum Mode   { kModeTarget = 0, kModeSource = 1 };
@@ -107,6 +108,7 @@ constexpr int   kSpecBands  = moo::SpectrumAnalyzer::kBands;
 constexpr int   kSpecLevels = 32;         // level steps per band column (0 = nothing drawn)
 constexpr float kSpecTopDb  = 0.0f;       // level of the top step (after the +3 dB/oct tilt)
 constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
+constexpr int    kDuckFrames = 32;          // frames of the duck pictures (dive / quack)
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 
 // ---------------------------------------------------------------------------
@@ -159,7 +161,9 @@ public:
         addParam(logParam  ("release", "Release",    10.0f, 1000.0f, 110.0f, "ms", 0));
         addParam(choiceParam("listen", "Listen", {"Off", "Band", "Key"}, kListenOff));
         addParam(choiceParam("mode",   "Mode",   {"Target", "Source"}, kModeTarget));
-        addParam(intParam  ("link",    "Link",        1, kNumLinks, 1));
+        // A choice "1".."8", so it steps on the knob, the data wheel and the menu. Same normalized values as the
+        // int 1..8 it used to be, so projects keep their link.
+        addParam(choiceParam("link",   "Link",   {"1", "2", "3", "4", "5", "6", "7", "8"}, 0));
         addParam(choiceParam("meters", "Meters", {"Off", "On"}, 1));
         addParam(floatParam("keylvl",  "Key Level", kMeterFloorDb, 0.0f, kMeterFloorDb, "dB", 1));
         addParam(floatParam("gr",      "Reduction",   0.0f, kMeterMaxCutDb, 0.0f, "dB", 1));
@@ -174,6 +178,9 @@ public:
                 std::snprintf(name, sizeof(name), "%s %d", groups[g][1], b + 1);
                 addParam(intParam(id, name, 0, g == 2 ? 2 * kSpecLevels - 1 : kSpecLevels - 1, 0));
             }
+        // The duck on the main page (appended). Target: how deep it dives = the cut relative to Max Cut, so it is
+        // fully under at Max Cut. Source: how wide it quacks = the key level. 32 steps = the 32 frames of its picture.
+        addParam(intParam("duck", "Duck", 0, kDuckFrames - 1, 0));
         if (numParams() != kNumParams) mpc::log("DuckerPro: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
@@ -261,7 +268,7 @@ public:
         }
 
         const int mode = getInt(kMode);
-        const int link = mpc::clamp(getInt(kLink), 1, kNumLinks) - 1;
+        const int link = mpc::clamp(getInt(kLink), 0, kNumLinks - 1);
         if (mode != lastMode_ || link != lastLink_) { releaseLink(); lastMode_ = mode; lastLink_ = link; staleSamples_ = 1 << 30; }
 
         const float outTarget = dbToGain(get(kOutput));
@@ -499,6 +506,10 @@ private:
         publish(kKeyLevel, keyDb, 1.0f / 48.0f);
         publish(kReduction, gr, 1.0f / 48.0f);
         publish(kStatus, (float)status, 0.01f);
+        const float maxCut = get(kMaxCut);
+        const float duck = getInt(kMode) == kModeSource ? (keyDb - kMeterFloorDb) / -kMeterFloorDb
+                                                        : (maxCut > 0.1f ? gr / maxCut : 0.0f);
+        publishStep(kDuck, (int)std::lround(mpc::clamp(duck, 0.0f, 1.0f) * (float)(kDuckFrames - 1)));
         if (getInt(kMeters) == 1 && analyzer_.ready() && specStage_ == 0) specStage_ = 1;   // start a spectrum update
     }
 
