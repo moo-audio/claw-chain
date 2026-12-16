@@ -16,7 +16,8 @@ MAIN: the Setup column, and a monitor over the other three columns.
   key_strip.png      25 frames: the key level meter, -60 .. 0 dB                        (follows Key Level)
   cut_strip.png      25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
   status_strip.png    4 frames: No Key / Linked / Sending / Link Busy                (follows Status)
-  mode_icons.png      2 frames: Target (an envelope that dips and recovers) | Key (a speaker sending waves) (follows Mode)
+  mode_icons.png      2 frames: the current mode, before the monitor's title: Target (an envelope that dips and
+                      recovers) or Key (a speaker sending waves)        (follows Mode)
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
@@ -24,7 +25,7 @@ CARVE: the Target's knobs in pairs (Q-Link groups are rows): Low | High, Amount 
   Attack | Release, around the live spectrum (32 bands).
   page_carve.png     background: panels, grid, frequency labels, the Live view note
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
-  ruler_source.png, legend_*.png, carve_cover_*.png   static, per Mode
+  ruler_source.png, legend_*.png, carve_cover.png   static, per Mode
   spec_out.png       64 frames: a band's bar after the cut; 0-31 grey, 32-63 lit inside Low..High
   spec_in.png        32 frames: inside the band, a translucent mint column up to the level before the cut (the cut zone)
   spec_key.png       32 frames: a band's key bar, teal to mint (Source mode)
@@ -107,10 +108,10 @@ def _column(c, col, title):
     c.heading(title, x + 12, 9, PINK, 17, rule_to=x + w - 4)
 
 
-def _display(c, rect, title, rule_to=None):
+def _display(c, rect, title, rule_to=None, indent=0):
     x, y, w, h = rect
     c.panel((x, y, w, h), radius=16, fill="ff09080c", outline="55ff5c93", width=1.5, shadow=10)
-    c.heading(title, x + 12, 9, PINK, 17, rule_to=rule_to if rule_to is not None else x + w - 4)
+    c.heading(title, x + 12 + indent, 9, PINK, 17, rule_to=rule_to if rule_to is not None else x + w - 4)
 
 
 def _freq_labels(c, x0, w, y, size, labels):
@@ -126,7 +127,7 @@ def page(path):
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _column(c, 0, "Setup")
-    _display(c, MON, "Monitor", rule_to=TX - 6)
+    _display(c, MON, "Monitor", rule_to=TX - 6, indent=MIW + 6)
     c.line([(966, 52), (966, 598)], "1affffff", 1.0)                   # the meters and the cat, on the right
 
     # band view: a bright line with a soft fill on black; the masks dim what is outside Low..High
@@ -293,7 +294,7 @@ def source_cover(path):
     is the cat big in the middle and a footer with the KEY meter (the key as sent) and a note."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _display(c, MON, "Key", rule_to=TX - 6)
+    _display(c, MON, "Key", rule_to=TX - 6, indent=MIW + 6)
     c.glow(GX2 + GW2 / 2, GY2 + GH2 - 20, 260, "ff3a1830", 0.7)          # a soft spot under the cat
     x, y, w, h = MON
     c.line([(x + 16, 486), (x + w - 16, 486)], "26ffffff", 1.0)            # footer rule
@@ -308,11 +309,13 @@ def source_cover(path):
 
 
 # ---- CARVE page --------------------------------------------------------------------------------------------------
-SPEC = A.span_rect(1, 2)                    # x 333, y 35, 618 x 579: between the Band and Dynamics columns
-RX, RY, RW, RH = 352, 56, 580, 40           # ruler with the Low / High band edges
-GX, GY, GW, GH = 352, 104, 580, 352         # bar area
+# Q-Link groups are rows: the spectrum fills the top two rows (no controls there), row 3 is the Band group
+# (Low, High, Amount, Max Cut), row 4 the Envelope group (Threshold, Attack, Release) and Live view.
+SPEC = (13, 35, 1254, 265)                  # the live spectrum display, full width over rows 1-2
+RX, RY, RW, RH = 33, 46, 1214, 24           # ruler with the Low / High band edges
+GX, GY, GW, GH = 33, 78, 1214, 186          # bar area
 NB, LEVELS = 32, 32                         # bands, level steps (must match the plugin)
-BAR_W = 18                                  # each band picture is 18 px wide at x = GX + round(b * GW / NB)
+BAR_W = 34                                  # each band picture is 34 px wide at x = GX + round(b * GW / NB)
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
 DIM = "ff5a5262"                            # target after ducking, outside the band
 CUT = "ff5cf0b4"                            # the part of the band the key cuts away: the key's mint
@@ -328,17 +331,33 @@ def level_y(i):
     return GH - 4 - (GH - 8) * i / (LEVELS - 1)
 
 
-LV_HINT_Y = 312                             # the Live view hint: between rows 2 and 3 of the right column
+ROW_PAD = 6
+
+
+def _row_panel(c, rect, title, title_colour=PINK):
+    x, y, w, h = rect
+    c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
+    c.heading(title, x + 12, y - 25, title_colour, 17, rule_to=x + w - 4)
+
+
+def _band_panel(c):
+    _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Band  (what to carve)")
+
+
+def _envelope_panels(c, target=True):
+    if target:
+        _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Envelope  (how fast)")
+    x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
+    c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
+    c.text("Draws meters, spectrum, cat", x + 12, y - 25, 17, MUTED)
 
 
 def spectrum_page(path):
-    """CARVE: the Target's knobs in pairs around the live spectrum (Q-Link groups are rows): Low | High,
-    Amount | Max Cut, Threshold | Live view, Attack | Release."""
+    """CARVE: the live spectrum across the top; under it the Band row (Low, High, Amount, Max Cut) and the
+    Envelope row (Threshold, Attack, Release) with Live view. Each row is one Q-Link group."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _column(c, 0, "Carve")
-    _column(c, 3, "Tune")
-    _display(c, SPEC, "Live spectrum")
+    _display(c, SPEC, "Live spectrum", rule_to=LEG_X - 16)
     # ruler track
     c.panel((RX - 2, RY - 2, RW + 4, RH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.gradient(BAND_A, BAND_B, rect=(RX, RY, RW, RH), horizontal=True)
@@ -351,35 +370,28 @@ def spectrum_page(path):
     axis = lambda f: GX + GW * math.log(f / F_LO) / math.log(F_HI / F_LO)
     for f in (50, 100, 200, 500, 1000, 2000, 5000, 10000):
         c.line([(axis(f), GY), (axis(f), GY + GH)], "14ffffff", 1.0)
-    _freq_labels(c, GX, GW, GY + GH + 8, 18, [(20, "20"), (50, "50"), (100, "100"), (200, "200"), (500, "500"),
+    _freq_labels(c, GX, GW, GY + GH + 6, 18, [(20, "20"), (50, "50"), (100, "100"), (200, "200"), (500, "500"),
                                               (1000, "1k"), (2000, "2k"), (5000, "5k"), (10000, "10k"), (20000, "20k")])
-    # the legend is drawn per mode (legend_target.png / legend_source.png)
-    # what the Live view switch (row 3 of the right column) does: between its slot and the one above
-    c.text("Draws meters, spectrum, cat", A.SLOT_X[3] + 15, LV_HINT_Y, 18, MUTED)
+    # the legend is drawn per mode (legend_target.png / legend_source.png), in the heading row
+    _band_panel(c)
+    _envelope_panels(c)
     c.save(path)
 
 
-def carve_cover_left(path):
-    """CARVE, Mode Source: over the Band column (a Source has no band): the page background and a note."""
-    c = A.Canvas(A.PAGE_W, A.PAGE_H)
-    _bg(c)
-    x, y, w, h = A.column_rect(0)
-    c.text("KEY", x + 12, 60, 22, PINK, "SemiBold")
-    c.text("The spectrum shows", x + 12, 100, 20, MUTED)
-    c.text("this track's sound,", x + 12, 128, 20, MUTED)
-    c.text("as sent to its Link.", x + 12, 156, 20, MUTED)
-    c.image().crop((0, 0, x + w + 6, A.PAGE_H)).save(path, optimize=True)
+COVER_Y = 302                               # Mode Key: the cover over the knob rows starts here
 
 
-def carve_cover_right(path):
-    """CARVE, Mode Key: over the right column, leaving only a panel round the Live view switch (row 3)."""
+def carve_cover(path):
+    """CARVE, Mode Key: over the Band and Envelope rows (a Key has no band and no envelope): a note, and the
+    panel round the Live view switch."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    x, y, w, h = A.column_rect(3)
-    top, bot = A.SLOT_Y[2] - 58, A.SLOT_Y[2] + A.SLOT_H + 10
-    c.panel((x, top, w, bot - top), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
-    c.text("Draws meters, spectrum, cat", A.SLOT_X[3] + 15, LV_HINT_Y, 18, MUTED)
-    c.image().crop((x - 6, 0, A.PAGE_W, A.PAGE_H)).save(path, optimize=True)
+    _envelope_panels(c, target=False)
+    x = A.SLOT_X[0]
+    c.text("KEY", x, 350, 22, PINK, "SemiBold")
+    c.text("The spectrum shows this track's sound, as sent to its Link.", x, 388, 22, INK)
+    c.text("Low, High, Amount, Max Cut and the envelope are set on each Target.", x, 424, 20, MUTED)
+    c.image().crop((0, COVER_Y, A.PAGE_W, A.PAGE_H)).save(path, optimize=True)
 
 
 def ruler_strip(path, low_side, frames_n=48):
@@ -399,7 +411,7 @@ def ruler_strip(path, low_side, frames_n=48):
     A.film_strip(frames, path)
 
 
-LEG_X, LEG_Y, LEG_W, LEG_H = GX, 500, GW, 32   # legend under the analyzer
+LEG_X, LEG_Y, LEG_W, LEG_H = 660, 2, 600, 32   # legend in the display's heading row
 
 
 def legend_target(path):
@@ -428,7 +440,7 @@ def ruler_source(path):
     """Covers the ruler in Source mode: a Source has no band, it only sends its sound."""
     c = A.Canvas(RW, RH)
     c.rect((0, 0, RW, RH), "ff0b090e")
-    c.text("KEY: this track, as sent to its Link", RW / 2, 8, 20, MUTED, "Regular", "ma")
+    c.text("KEY: this track, as sent to its Link", RW / 2, 1, 17, MUTED, "Regular", "ma")
     c.save(path)
 
 
@@ -479,7 +491,7 @@ def key_strip_bands(path):
     A.film_strip(frames, path)
 
 
-MIX, MIY, MIW, MIH = 38, 152, 248, 36       # mode icons, under the Mode switch's two buttons (Target | Key)
+MIX, MIY, MIW, MIH = 345, 3, 52, 30          # the current mode's icon, before the monitor's title (follows Mode)
 
 
 def _icon_target(c, cx, cy, col):
@@ -503,12 +515,15 @@ def _icon_key(c, cx, cy, col):
 
 
 def mode_icons(path):
-    """Two frames (follows Mode): frame 0 Target lit, frame 1 Key lit; the other icon dimmed."""
+    """Two frames (follows Mode): the current mode's icon only. 0 Target: the cut's envelope, pink; 1 Key: a
+    speaker, mint."""
     frames = []
     for mode in (0, 1):
         c = A.Canvas(MIW, MIH)
-        _icon_target(c, 60, MIH / 2, PINK if mode == 0 else "ff8a8094")
-        _icon_key(c, 188, MIH / 2, KEY_A if mode == 1 else "ff8a8094")
+        if mode == 0:
+            _icon_target(c, MIW / 2, MIH / 2, PINK)
+        else:
+            _icon_key(c, MIW / 2 - 2, MIH / 2, KEY_A)
         frames.append(c)
     A.film_strip(frames, path)
 
@@ -517,7 +532,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png", "source_panel.png",
                 "page_source.png", "source_note.png", "page_spectrum.png", "page_shape.png",
-                "shape_cover_l.png", "shape_cover_r.png"):
+                "shape_cover_l.png", "shape_cover_r.png",
+                "carve_cover_l.png", "carve_cover_r.png"):
         p = os.path.join(OUT, old)
         if os.path.exists(p):
             os.remove(p)
@@ -534,8 +550,7 @@ def main():
     env_threshold_strip(os.path.join(OUT, "env_threshold.png"))
     source_cover(os.path.join(OUT, "source_cover.png"))
     spectrum_page(os.path.join(OUT, "page_carve.png"))
-    carve_cover_left(os.path.join(OUT, "carve_cover_l.png"))
-    carve_cover_right(os.path.join(OUT, "carve_cover_r.png"))
+    carve_cover(os.path.join(OUT, "carve_cover.png"))
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
     ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
     ruler_source(os.path.join(OUT, "ruler_source.png"))
