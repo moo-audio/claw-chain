@@ -5,8 +5,8 @@ main page shows; art.py calls it. Frames follow the read-only parameter Cat (id 
 the gain reduction relative to Max Cut, so the cat moves with the signal and with Attack / Release.
 
 Target (punch):  0-2 idle, three pictures the plugin rotates (each time the cat comes back to rest, and every few
-                 seconds of rest); 3-15 winding up (cut up to half of Max Cut); 16-23 attack and 24-31 attack (max), each
-                 over the upper half of the cut: the plugin alternates the two on strong hits.
+                 seconds of rest); 3-7 winding up (cut up to half of Max Cut); 8-15 attack, 16-23 attack (max) and
+                 24-31 rage, each over the upper half of the cut: strong hits take the three in turn.
                  Inside each pose the cat leans by degrees; when the paw lands the speaker jolts, its cone dents and
                  sound waves fly off it, stronger the deeper the cut.
 Source (groove): the cat sits idle and nods with the key; the speaker pumps with the key level.
@@ -20,7 +20,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "art-src", "cat")
 POSES = ["cat_idle", "cat_starting_attack", "cat_starting_attack_max", "cat_attack", "cat_attack_max",
-         "cat_idle_2", "cat_idle_3"]
+         "cat_idle_2", "cat_idle_3", "cat_attack_rage"]
 WAVE = (255, 92, 147)
 
 
@@ -182,29 +182,29 @@ class Stage:
     def punch(self, i, n=32):
         """Target, frame i of 32. The plugin picks the frame (see the Cat parameter in the plugin):
              0..2   idle: three pictures (cat_idle, cat_idle_2, cat_idle_3), the plugin rotates them
-             3..15  the cut from 7% to half of Max Cut: winding up, winding up more
-            16..23  attack, the cut from half to all of Max Cut
-            24..31  attack (max), the same depths: strong hits take turns between the two"""
+             3..7   the cut from 7% to half of Max Cut: winding up, winding up more
+             8..15  attack, the cut from half to all of Max Cut
+            16..23  attack (max), 24..31 rage, the same depths: strong hits take the three in turn"""
         img = Image.new("RGBA", (self.w * self.ss, self.h * self.ss), (0, 0, 0, 0))
         hit = 0.0
         if i < 3:
             pose, lean = (0, 5, 6)[i], 0.0
-        elif i < 16:
-            t = 0.07 + (i - 3) / 12 * (0.5 - 0.07)
+        elif i < 8:
+            t = 0.07 + (i - 3) / 4 * (0.4999 - 0.07)
             ranges = [(0.0, 0.07), (0.07, 0.30), (0.30, 0.5001)]
             pose = next(k for k, (a, b) in enumerate(ranges) if a <= t < b)
             a, b = ranges[pose]
             u = (t - a) / (b - a)
             lean = 0.0 if pose == 0 else -2.0 - 3.0 * u - (3.0 if pose == 2 else 0.0)   # winding up: lean back
         else:
-            pose = 3 if i < 24 else 4
-            u = ((i - 16) % 8) / 7                              # how deep inside the upper half of the cut
+            pose = (3, 4, 7)[(i - 8) // 8]
+            u = ((i - 8) % 8) / 7                               # how deep inside the upper half of the cut
             hit = (0.45 + 0.55 * u) if pose == 3 else (0.65 + 0.35 * u)
-            lean = 2.0 + 3.0 * u + (2.0 if pose == 4 else 0.0)  # punching: lean into it
+            lean = 2.0 + 3.0 * u + (0.0 if pose == 3 else 2.0)  # punching: lean into it
         ss = self.ss
         if hit:
             push = (3 + 5 * hit) * ss
-            self._speaker(img, dx=push, tilt=2.5 * hit + (1.5 * u if pose == 4 else 0.0), squash=0.06 * hit, dent=hit)
+            self._speaker(img, dx=push, tilt=2.5 * hit + (0.0 if pose == 3 else 1.5 * u), squash=0.06 * hit, dent=hit)
             self._waves(img, hit, self.spk_x + 0.42 * self.spk.width + push, self.spk_y - 2 * ss)
         else:
             self._speaker(img)

@@ -882,8 +882,8 @@ private:
     }
 
     // The cat's frame (see cat.py). Source: the key level, 0..31. Target: d = cut / Max Cut. Below 7% the cat rests
-    // (frames 0..2, three pictures in turn); below half it winds up (3..15). From half up the cat punches, at 8 depths, and strong hits take turns between the
-    // two punch pictures: 16..23 attack, 24..31 attack (max). A hit is new once the cut has fallen below 45% since
+    // (frames 0..2, three pictures in turn); below half it winds up (3..7). From half up the cat punches, at 8 depths, and strong hits take turns between the
+    // three punch pictures in turn: 8..15 attack, 16..23 attack (max), 24..31 rage. A hit is new once the cut has fallen below 45% since
     // the last one, so one long hit keeps its picture.
     int duckFrame(float keyDb, float gr)
     {
@@ -908,10 +908,10 @@ private:
         if (d < 0.5f)
         {
             if (d < 0.45f) duckArmed_ = true;
-            return 3 + (int)std::lround((d - 0.07f) / (0.5f - 0.07f) * 12.0f);   // winding up
+            return 3 + (int)std::lround((d - 0.07f) / (0.5f - 0.07f) * 4.0f);    // winding up
         }
-        if (duckArmed_) { duckMax_ = !duckMax_; duckArmed_ = false; }
-        return (duckMax_ ? 24 : 16) + (int)std::lround((d - 0.5f) / 0.5f * 7.0f);
+        if (duckArmed_) { duckPose_ = (duckPose_ + 1) % 3; duckArmed_ = false; }   // attack, attack (max), rage
+        return 8 + 8 * duckPose_ + (int)std::lround((d - 0.5f) / 0.5f * 7.0f);
     }
 
     // Spectrum, kMeterRate times a second. The newest kN samples of the key, the input and the output are copied
@@ -1072,7 +1072,8 @@ private:
     std::vector<float> snapKey_, snapIn_, snapOut_;   // the three signals, copied at the same moment
     int specStage_ = 0;
     bool notifyKnobsPending_ = false;
-    bool duckArmed_ = true, duckMax_ = true;     // the cat: ready for a new hit; the last hit's picture was max
+    bool duckArmed_ = true;                      // the cat: ready for a new hit
+    int duckPose_ = 2;                           // the last hit's picture: 0 attack, 1 attack (max), 2 rage
     bool duckResting_ = true;                    // the cat is at rest (frames 0..2) ...
     int duckIdle_ = 0, duckRestCount_ = 0;       // ... showing this rest picture, for this many updates
     float dbKey_[kSpecBands] = {}, dbIn_[kSpecBands] = {}, dbOut_[kSpecBands] = {};

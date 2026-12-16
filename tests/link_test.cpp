@@ -328,7 +328,7 @@ int main(int argc, char** argv)
     idle.close();
     tgt.close();
 
-    // 8. the cat: strong hits take turns between the two punch pictures (frames 16..23 and 24..31)
+    // 8. the cat: strong hits take the three punch pictures in turn (frames 8..15, 16..23, 24..31)
     {
         Inst s8, t8; s8.open(entry); t8.open(entry);
         s8.e->setParameter(s8.e, kMode, 1.0f);
@@ -344,20 +344,20 @@ int main(int argc, char** argv)
             }
             s8.run(); t8.run();
             const int f = (int)std::lround(t8.e->getParameter(t8.e, 111) * 31);
-            // a new punch: the picture goes up into 16..31 after the cut was below 45% of Max Cut (frame <= 13)
-            if (f >= 16 && prev < 16 && lowest <= 13)
+            // a new punch: the picture goes up into 8..31 after the cut fell well below half of Max Cut (frame <= 6)
+            if (f >= 8 && prev < 8 && lowest <= 6)
             {
-                const int kind = f < 24 ? 0 : 1;
+                const int kind = (f - 8) / 8;
                 ++hits;
-                if (lastKind >= 0 && kind != lastKind) ++turns;
+                if (lastKind >= 0 && kind == (lastKind + 1) % 3) ++turns;
                 lastKind = kind;
                 lowest = 99;
             }
-            if (f < 16) lowest = std::min(lowest, f);
+            if (f < 8) lowest = std::min(lowest, f);
             prev = f;
         }
         const bool ok = hits >= 6 && turns == hits - 1;
-        std::printf("%s  %-58s %d hits, %d changes of picture\n", ok ? "PASS" : "FAIL", "cat: hits alternate attack / attack (max)", hits, turns);
+        std::printf("%s  %-58s %d hits, %d changes of picture\n", ok ? "PASS" : "FAIL", "cat: hits take attack / max / rage in turn", hits, turns);
         if (!ok) ++fails;
         s8.close(); t8.close();
     }
