@@ -567,6 +567,23 @@ int main(int argc, char** argv)
             if (!ok) ++fails;
             t.close();
         }
+        // j) FX page knobs: Edge hides with Bloom; Width hides with Bloom and with Edge Zone; both hide on a Key
+        {
+            enum { kShowEdge = 147, kShowWidth = 148 };
+            Inst t; t.open(entry);
+            auto at = [&](float fx, float edge, float mode) {
+                t.e->setParameter(t.e, kFx, fx); t.e->setParameter(t.e, kFxEdge, edge); t.e->setParameter(t.e, kMode, mode);
+                for (int r = 0; r < 20; ++r) t.run();
+                return 10 * (int)std::lround(t.e->getParameter(t.e, kShowEdge)) + (int)std::lround(t.e->getParameter(t.e, kShowWidth));
+            };
+            const int drTop = at(0.25f, 0.0f, 0.0f), drZone = at(0.25f, 1.0f, 0.0f), bloom = at(0.5f, 0.0f, 0.0f),
+                      off = at(0.0f, 0.0f, 0.0f), key = at(0.25f, 0.0f, 1.0f);
+            const bool ok = drTop == 11 && drZone == 10 && bloom == 0 && off == 11 && key == 0;
+            std::printf("%s  %-58s Drive Top %02d, Zone %02d, Bloom %02d, Off %02d, Key %02d\n", ok ? "PASS" : "FAIL",
+                        "FX page: Edge / Width shown only where they matter", drTop, drZone, bloom, off, key);
+            if (!ok) ++fails;
+            t.close();
+        }
         // h) the cat at rest: with no key it shows the three rest pictures (frames 0..2) in turn, every few seconds
         {
             Inst t; t.open(entry);

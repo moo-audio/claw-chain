@@ -115,7 +115,10 @@ enum ParamIndex
     // stretches over the part of the range the effect works on (read-only). 0 = nothing there, else
     // 1 + ((FX - 1) x 6 + brightness (Mix)) x 9 + shake (0 still, then 4 sizes: right, left).
     kFxIcon0,
-    kNumParams = kFxIcon0 + 24
+    // Which FX knobs the FX page shows (read-only, set by the plugin; a control shows by one parameter only):
+    kFxShowEdge = kFxIcon0 + 24,   // Edge: Target and not Bloom (Bloom always takes the whole zone)
+    kFxShowWidth,                  // Width: as Edge, and Edge is not Zone
+    kNumParams
 };
 
 enum Mode   { kModeTarget = 0, kModeKey = 1 };   // "Key" was called "Source" (same index, projects keep it)
@@ -268,6 +271,8 @@ public:
             std::snprintf(name, sizeof(name), "FX Icon %d", k + 1);
             addParam(intParam(id, name, 0, kFxIconFrames - 1, 0));
         }
+        addParam(choiceParam("fxshowedge",  "Show Edge",  {"Off", "On"}, 1));
+        addParam(choiceParam("fxshowwidth", "Show Width", {"Off", "On"}, 1));
         if (numParams() != kNumParams) mpc::log("ClawSidechain: parameter count mismatch");
         analyzer_.prepare(44100.0);   // real rate in prepare(); allocated here too so process() never sees empty rings
         bank_.prepare(44100.0, true);
@@ -343,8 +348,8 @@ public:
             const ProgramFx& f = kProgramFx[pfx];
             set(kFx, (float)f.fx); set(kFxEdge, (float)f.edge); set(kFxDrive, f.drive); set(kFxFollow, f.follow);
             set(kFxMix, f.mix); set(kFxTiming, (float)f.timing); set(kFxWidth, f.width);
+            set(kMaxCut, 0.0f);
         }
-        set(kMaxCut, 0.0f);
         bank_.reset();
         keyBank_.reset();
         for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; }
@@ -820,6 +825,11 @@ private:
             frame = 1 + ((type - 1) * kFxBright + bright) * kFxShakes + shake;
         }
         // these follow the knobs too, not only the audio: told to the host even with Live view Off
+        const bool target = getInt(kMode) == kModeTarget;
+        const int showEdge = (target && type != kFxBloom) ? 1 : 0;
+        const int showWidth = (showEdge && getInt(kFxEdge) != kEdgeZone) ? 1 : 0;
+        if (getInt(kFxShowEdge) != showEdge) { set(kFxShowEdge, (float)showEdge); notifyHostParameterChanged(kFxShowEdge); }
+        if (getInt(kFxShowWidth) != showWidth) { set(kFxShowWidth, (float)showWidth); notifyHostParameterChanged(kFxShowWidth); }
         for (int k = 0; k < kFxIconPos; ++k)
         {
             const int v = on[k] ? frame : 0;

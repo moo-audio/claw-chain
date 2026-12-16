@@ -1580,8 +1580,8 @@
           "param": "Edge",
           "widget": "switch",
           "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
+            "param": "Show Edge",
+            "choice": "On"
           }
         },
         {
@@ -1596,8 +1596,8 @@
           "param": "Width",
           "widget": "knob",
           "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
+            "param": "Show Width",
+            "choice": "On"
           }
         },
         {
