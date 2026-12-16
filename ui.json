@@ -295,7 +295,7 @@
         {
           "image": "legend_source.png",
           "x": 352,
-          "y": 548,
+          "y": 500,
           "w": 630,
           "h": 32,
           "visibleWhen": {
@@ -306,7 +306,7 @@
         {
           "image": "legend_target.png",
           "x": 352,
-          "y": 548,
+          "y": 500,
           "w": 630,
           "h": 32,
           "visibleWhen": {

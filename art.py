@@ -331,7 +331,8 @@ def spectrum_page(path):
         c.text(lab, axis(f), GY + GH + 8, 22, MUTED, "Regular", anchor)
     # the legend is drawn per mode (legend_target.png / legend_source.png), shown over this area
     # what the Live view switch (in the slot at the right of the footer) does
-    c.text("- meters, spectrum, cat", 1072, 516, 16, MUTED)
+    # outside the switch's slot (x 983..1261), so it never runs into the switch however the MPC draws it
+    c.text("Live view: meters, spectrum, cat  >", 968, 566, 18, MUTED, "Regular", "ra")
     c.save(path)
 
 
@@ -352,7 +353,7 @@ def ruler_strip(path, low_side, frames_n=48):
     A.film_strip(frames, path)
 
 
-LEG_X, LEG_Y, LEG_W, LEG_H = GX, 548, 630, 32  # legend under the analyzer (Live view switch to its right)
+LEG_X, LEG_Y, LEG_W, LEG_H = GX, 500, 630, 32  # legend under the analyzer (Live view switch to its right)
 
 
 def legend_target(path):
