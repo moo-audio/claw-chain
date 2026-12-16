@@ -84,7 +84,7 @@ TX, TY, TW, TH = 1132, 2, 136, 30           # status, in the monitor's heading r
 # Source view (MAIN, Mode Source): one panel over the monitor, the cat big in the middle, a footer: KEY | a note.
 QX, QY, QW, QH = 322, 0, 958, 628           # the cover, page coordinates (columns 2..4 and their headings)
 GX2, GY2, GW2, GH2 = 562, 86, 480, 388      # the cat (16 frames: 480 x 388 x 4 x 16 = 11.9 MB)
-SKX, SKY = 352, 532                         # KEY meter on a Source
+KMX, KMY = 352, 532                         # KEY meter on a Key (footer)
 F_LO, F_HI = 20.0, 20000.0
 BAND_FRAMES, METER_FRAMES = 64, 25
 
@@ -281,10 +281,10 @@ def source_cover(path):
     c.glow(GX2 + GW2 / 2, GY2 + GH2 - 20, 260, "ff3a1830", 0.7)          # a soft spot under the cat
     x, y, w, h = MON
     c.line([(x + 16, 486), (x + w - 16, 486)], "26ffffff", 1.0)            # footer rule
-    c.text("KEY", SKX, SKY - 30, 22, INK, "SemiBold")
-    c.text("-30", SKX + KW * 0.5, SKY - 30, 22, MUTED, "Regular", "ma")
-    c.text("0 dB", SKX + KW, SKY - 30, 22, MUTED, "Regular", "ra")
-    c.panel((SKX - 2, SKY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
+    c.text("KEY", KMX, KMY - 30, 22, INK, "SemiBold")
+    c.text("-30", KMX + KW * 0.5, KMY - 30, 22, MUTED, "Regular", "ma")
+    c.text("0 dB", KMX + KW, KMY - 30, 22, MUTED, "Regular", "ra")
+    c.panel((KMX - 2, KMY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.text("This track is the key; it plays unchanged.", 700, 500, 22, INK)
     c.text("Targets on the same Link make room for it.", 700, 534, 20, MUTED)
     c.text("How hard: Threshold on each Target.", 700, 564, 20, MUTED)
