@@ -18,6 +18,7 @@ Second page, SPECTRUM: the Band controls and a live 16-band analyzer.
   page_spectrum.png  background: grid, frequency labels, legend
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer       (follow Low / High)
   ruler_source.png   static: covers the ruler in Source mode
+  legend_*.png       static: the legend under the analyzer, one per Mode
   spec_out.png       64 frames: a band's bar, target after ducking; 0-31 grey, 32-63 lit inside Low..High
   spec_in.png        32 frames: inside the band, a red column up to the level before ducking (the cut zone)
   spec_key.png       32 frames: a band's key line (Source mode)
@@ -223,17 +224,7 @@ def spectrum_page(path):
                    (5000, "5k"), (10000, "10k"), (20000, "20k")]:
         anchor = "la" if f == 20 else ("ra" if f == 20000 else "ma")
         c.text(lab, axis(f), GY + GH + 8, 22, MUTED, "Regular", anchor)
-    # legend
-    ly = GY + GH + 50
-    c.gradient(LIT_B, LIT_A, rect=(GX, ly + 4, 26, 18))
-    c.text("In band", GX + 36, ly, 22, INK)
-    c.rect((GX + 160, ly + 4, 26, 18), DIM)
-    c.text("Outside", GX + 196, ly, 22, INK)
-    c.rect((GX + 320, ly + 4, 26, 18), A.with_alpha(CUT, 150))
-    c.line([(GX + 320, ly + 5), (GX + 346, ly + 5)], CUT, 3.0)
-    c.text("Cut by the key", GX + 356, ly, 22, INK)
-    c.line([(GX + 560, ly + 13), (GX + 586, ly + 13)], KEYC, 4.0, glow=3.0)
-    c.text("Key (Source mode)", GX + 596, ly, 22, INK)
+    # the legend is drawn per mode (legend_target.png / legend_source.png), shown over this area
     c.save(path)
 
 
@@ -252,6 +243,30 @@ def ruler_strip(path, low_side, frames_n=48):
         c.polygon([(hx, 0), (tip, 0), (hx, 12)], fill=INK)
         frames.append(c)
     A.film_strip(frames, path)
+
+
+LEG_X, LEG_Y, LEG_W, LEG_H = GX, GY + GH + 46, GW, 32   # legend area under the analyzer
+
+
+def legend_target(path):
+    """Legend for a Target: what the bars and the red zone mean."""
+    c = A.Canvas(LEG_W, LEG_H)
+    c.gradient(LIT_B, LIT_A, rect=(0, 8, 26, 18))
+    c.text("In band (after ducking)", 36, 4, 22, INK)
+    c.rect((300, 8, 26, 18), DIM)
+    c.text("Outside the band", 336, 4, 22, INK)
+    c.rect((560, 8, 26, 18), A.with_alpha(CUT, 150))
+    c.line([(560, 9), (586, 9)], CUT, 3.0)
+    c.text("Cut by the key", 596, 4, 22, INK)
+    c.save(path)
+
+
+def legend_source(path):
+    """Legend for a Source: only the key line."""
+    c = A.Canvas(LEG_W, LEG_H)
+    c.line([(0, 17), (26, 17)], KEYC, 4.0, glow=3.0)
+    c.text("Key: this track's sound, sent to the Targets", 36, 4, 22, INK)
+    c.save(path)
 
 
 def ruler_source(path):
@@ -320,6 +335,8 @@ def main():
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
     ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
     ruler_source(os.path.join(OUT, "ruler_source.png"))
+    legend_target(os.path.join(OUT, "legend_target.png"))
+    legend_source(os.path.join(OUT, "legend_source.png"))
     bar_strip(os.path.join(OUT, "spec_out.png"))
     ghost_strip(os.path.join(OUT, "spec_in.png"))
     key_strip_bands(os.path.join(OUT, "spec_key.png"))

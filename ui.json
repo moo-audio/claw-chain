@@ -210,6 +210,28 @@
           }
         },
         {
+          "image": "legend_source.png",
+          "x": 352,
+          "y": 542,
+          "w": 900,
+          "h": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Source"
+          }
+        },
+        {
+          "image": "legend_target.png",
+          "x": 352,
+          "y": 542,
+          "w": 900,
+          "h": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
           "image": "spec_in.png",
           "x": 352,
           "y": 104,
