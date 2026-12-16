@@ -195,7 +195,8 @@
         "empty",
         {
           "param": "Link",
-          "widget": "knob"
+          "widget": "knob",
+          "overlay": "menu"
         },
         "empty",
         "empty",
