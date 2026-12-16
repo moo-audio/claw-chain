@@ -74,11 +74,12 @@ EAW, EHW = 200, 36                          # attack part, hold part; release ta
 ERW = EW - EAW - EHW
 E_TOP, E_BOT = 30, EH - 8                   # curve from E_BOT (nothing) up to E_TOP (full)
 ENV_FRAMES = 32
-KX, KY, KW, KH = 988, 74, 268, 44           # key meter
-CX, CY, CW, CH = 988, 158, 268, 44          # cut meter
-SX, SY, SW, SH = 988, 216, 268, 392         # the cat's stage
-DW, DH = SW - 2, 340                        # the cat picture (follows Cat), at the bottom of the stage:
-DX, DY = SX + 1, SY + SH - 1 - DH           #   266 x 340 x 4 x 32 frames = 11.6 MB, under the 12 MB per strip
+# The right column: KEY / CUT meters (row 1), Amount (row 2 slot), the cat (between the rows), Threshold (row 4 slot).
+KX, KY, KW, KH = 988, 72, 268, 32           # key meter
+CX, CY, CW, CH = 988, 138, 268, 32          # cut meter
+SX, SY, SW, SH = 988, 310, 268, 170         # the cat's stage, between the Amount and Threshold knobs
+DW, DH = SW - 2, SH - 2                     # the cat picture (follows Cat): 266 x 168 x 4 x 32 frames = 5.7 MB
+DX, DY = SX + 1, SY + 1
 TX, TY, TW, TH = 1132, 2, 136, 30           # status, in the monitor's heading row
 # Source view (MAIN, Mode Source): one panel over the monitor, the cat big in the middle, a footer: KEY | a note.
 QX, QY, QW, QH = 322, 0, 958, 628           # the cover, page coordinates (columns 2..4 and their headings)
@@ -154,13 +155,13 @@ def page(path):
 
 
     # meters: captions and scales
-    c.text("KEY", KX, KY - 30, 22, INK, "SemiBold")
-    c.text("-30", KX + KW * 0.5, KY - 30, 22, MUTED, "Regular", "ma")
-    c.text("0 dB", KX + KW, KY - 30, 22, MUTED, "Regular", "ra")
+    c.text("KEY", KX, KY - 27, 20, INK, "SemiBold")
+    c.text("-30", KX + KW * 0.5, KY - 27, 20, MUTED, "Regular", "ma")
+    c.text("0 dB", KX + KW, KY - 27, 20, MUTED, "Regular", "ra")
     c.panel((KX - 2, KY - 2, KW + 4, KH + 4), radius=6, fill="ff000000", outline="30ffffff")
-    c.text("CUT", CX, CY - 30, 22, INK, "SemiBold")
-    c.text("24", CX + CW * 0.5, CY - 30, 22, MUTED, "Regular", "ma")
-    c.text("48 dB", CX + CW, CY - 30, 22, MUTED, "Regular", "ra")
+    c.text("CUT", CX, CY - 27, 20, INK, "SemiBold")
+    c.text("24", CX + CW * 0.5, CY - 27, 20, MUTED, "Regular", "ma")
+    c.text("48 dB", CX + CW, CY - 27, 20, MUTED, "Regular", "ra")
     c.panel((CX - 2, CY - 2, CW + 4, CH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.panel((SX, SY, SW, SH), radius=12, fill="ff0f0c12", outline="40ffffff", width=1.5)     # the cat's stage
     c.save(path)
@@ -291,11 +292,11 @@ def source_cover(path):
 
 
 # ---- CARVE page --------------------------------------------------------------------------------------------------
-# Q-Link groups are rows: the spectrum fills the top two rows (no controls there), row 3 is the Band group
-# (Low, High, Amount), row 4 the Envelope group (Threshold, Attack, Release) and Live view.
-SPEC = (13, 35, 1254, 265)                  # the live spectrum display, full width over rows 1-2
-RX, RY, RW, RH = 33, 46, 1214, 24           # ruler with the Low / High band edges
-GX, GY, GW, GH = 33, 78, 1214, 186          # bar area
+# Q-Link groups are rows: the spectrum fills the top three rows (no controls there), row 4 is the Band group
+# (Low, High, Amount) and Live view. Threshold, Attack and Release are on MAIN.
+SPEC = (13, 35, 1254, 420)                  # the live spectrum display, full width over rows 1-3
+GX, GY, GW, GH = 78, 78, 1169, 340          # bar area; the dB scale left of it
+RX, RY, RW, RH = GX, 46, GW, 24             # ruler with the Low / High band edges, over the bars
 NB, LEVELS = 32, 32                         # bands, level steps (must match the plugin)
 BAR_W = 34                                  # each band picture is 34 px wide at x = GX + round(b * GW / NB)
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
@@ -323,12 +324,10 @@ def _row_panel(c, rect, title, title_colour=PINK):
 
 
 def _band_panel(c):
-    _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Band")
+    _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Band")
 
 
-def _envelope_panels(c, target=True):
-    if target:
-        _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Envelope")
+def _live_panel(c):
     x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
     c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
     c.text("Draws meters, spectrum, cat", x + 12, y - 25, 17, MUTED)
@@ -346,9 +345,14 @@ def spectrum_page(path):
     c.rect((RX, RY, RW, RH), "70140c14")
     # bar area: horizontal level lines every 4 steps (8 dB), vertical lines at the decades
     c.panel((GX - 2, GY - 2, GW + 4, GH + 4), radius=6, fill="ff050407", outline="30ffffff")
-    for i in range(4, LEVELS, 4):
+    # dB grid: the top step is 0 dB, each step 2 dB; a line and a label every 12 dB, a faint line every 6 dB
+    for i in range(LEVELS - 1, 0, -3):
         ly = GY + level_y(i)
-        c.line([(GX, ly), (GX + GW, ly)], "18ffffff", 1.0)
+        db = -(LEVELS - 1 - i) * 2
+        major = db % 12 == 0
+        c.line([(GX, ly), (GX + GW, ly)], "26ffffff" if major else "10ffffff", 1.0)
+        if major:
+            c.text(("%d" % db) if db else "0 dB", GX - 8, ly - 10, 17, MUTED, "Regular", "ra")
     axis = lambda f: GX + GW * math.log(f / F_LO) / math.log(F_HI / F_LO)
     for f in (50, 100, 200, 500, 1000, 2000, 5000, 10000):
         c.line([(axis(f), GY), (axis(f), GY + GH)], "14ffffff", 1.0)
@@ -356,23 +360,22 @@ def spectrum_page(path):
                                               (1000, "1k"), (2000, "2k"), (5000, "5k"), (10000, "10k"), (20000, "20k")])
     # the legend is drawn per mode (legend_target.png / legend_source.png), in the heading row
     _band_panel(c)
-    _envelope_panels(c)
+    _live_panel(c)
     c.save(path)
 
 
-COVER_Y = 302                               # Mode Key: the cover over the knob rows starts here
+COVER_Y = 460                               # Mode Key: the cover over the knob row starts here
 
 
 def carve_cover(path):
-    """CARVE, Mode Key: over the Band and Envelope rows (a Key has no band and no envelope): a note, and the
-    panel round the Live view switch."""
+    """CARVE, Mode Key: over the Band row (a Key has no band): a note, and the panel round the Live view switch."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _envelope_panels(c, target=False)
+    _live_panel(c)
     x = A.SLOT_X[0]
-    c.text("KEY", x, 350, 22, PINK, "SemiBold")
-    c.text("The spectrum shows this track's sound, as sent to its Link.", x, 388, 22, INK)
-    c.text("Low, High, Amount and the envelope are set on each Target.", x, 424, 20, MUTED)
+    c.text("KEY", x, 505, 22, PINK, "SemiBold")
+    c.text("The spectrum shows this track's sound, as sent to its Link.", x, 541, 22, INK)
+    c.text("Low, High, Amount and the envelope are set on each Target.", x, 575, 20, MUTED)
     c.image().crop((0, COVER_Y, A.PAGE_W, A.PAGE_H)).save(path, optimize=True)
 
 
@@ -474,6 +477,7 @@ def key_strip_bands(path):
 
 
 # ---- FX page ---------------------------------------------------------------------------------------------------
+FX_DISPLAY = (13, 35, 1254, 265)          # the FX page display: rows 1-2 (its knobs are rows 3-4)
 FXD = (33, 60, 1214, 128)                   # the effect's description and sketch, inside the display
 FGX, FGY, FGW, FGH = 33, 222, 1214, 40      # the glow meter (follows FX Glow): 1214 x 40 x 4 x 32 = 6.2 MB
 FX_FRAMES = 32
@@ -520,7 +524,7 @@ def fx_page(path):
     and the Amount row (Drive, Follow, Mix). Each row is one Q-Link group."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _display(c, SPEC, "Edge FX")
+    _display(c, FX_DISPLAY, "Edge FX")
     c.text("GLOW", FGX, FGY - 30, 20, INK, "SemiBold")
     c.text("how strong the effect is right now", FGX + FGW, FGY - 28, 18, MUTED, "Regular", "ra")
     c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=6, fill="ff000000", outline="30ffffff")
@@ -565,7 +569,7 @@ def fx_cover(path):
     """FX, Mode Key: a Key has no ducked range, so no edge to colour."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _display(c, SPEC, "Edge FX")
+    _display(c, FX_DISPLAY, "Edge FX")
     x = A.SLOT_X[0]
     c.text("KEY", x + 10, 90, 22, PINK, "SemiBold")
     c.text("Edge FX colours the range a Target ducks.", x + 10, 128, 24, INK)
