@@ -323,11 +323,11 @@ Windows (POSIX `getline`), из-за чего сборка не могла сг�
 | Версия | Где | Версия MPC | Дата |
 |---|---|---|---|
 | 1.0.0 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-16 |
+| 1.0.0 | MPC One (Gen1), standalone | MPC OS 3.11.0 | 2026-12-16 |
 | 1.0.0 | MPC 3 desktop, Windows | 3.11.0 | 2026-12-16 |
 
-Предыдущая сборка (под именем Claw Sidechain,
-без сна в тишине) работала на MPC Live III и MPC One (Gen1), MPC OS 3.11.0; на MPC One Target брал около 10 %
-CPU-метра. Эта сборка на Gen1 ещё не проверялась; MPC Sample не проверялся. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
+Остальные Gen1 (Live, Live II, X, Force) устроены так же, как MPC One, но отдельно не проверялись; MPC Sample не
+проверялся. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
 
 ## Каталог Open MPC
 

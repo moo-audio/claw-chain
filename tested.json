@@ -5,5 +5,12 @@
     "device": "MPC Live III (Gen2)",
     "firmware": "3.11.0",
     "date": "2026-12-16"
+  },
+  {
+    "id": "claw-chain",
+    "version": "1.0.0",
+    "device": "MPC One",
+    "firmware": "3.11.0",
+    "date": "2026-12-16"
   }
 ]
