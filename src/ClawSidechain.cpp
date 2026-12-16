@@ -19,14 +19,16 @@
 // Target signal flow (spectral: the cut follows the SHAPE of the key's spectrum):
 //
 //   key (from the link) -> 12-band filter bank -> one envelope per band (Attack/Release)
-//                       -> per band: dB over Threshold x Amount, limited to Max Cut,
+//                       -> per band: Max Cut x Amount x depth (key over Threshold, full 18 dB above it)
+//                          x shape (the band against the key's loudest band)
 //                          x how much of the band lies inside Low..High        = that band's cut
 //
 //   own input -> 12-band Linkwitz-Riley filter bank (phase compensated) -> band b x its gain -> sum -> Output
 //
-// Each band (5/6 octave) is ducked only by the key's energy IN THAT BAND: a low
-// kick cuts the lows of the bass and leaves its highs alone even when Low..High
-// covers everything, because a kick has no highs. The bank sums back flat, so
+// The cut follows the shape of the key's spectrum: deepest where the key is
+// loudest, half as deep 15 dB below that, none 30 dB below. A low kick cuts the
+// lows of the bass and leaves its highs alone even when Low..High covers
+// everything, because a kick has no highs. The bank sums back flat, so
 // with no cut the Target is transparent (only a gentle phase shift); outside
 // Low..High nothing is ever cut.
 
@@ -73,9 +75,9 @@ enum ParamIndex
 {
     kOutput = 0,   // dB, "Level": Target: its output level. Source: the level its key goes into the Link at (the
                    // track itself passes as is). Harmless parameter 0 either way.
-    kAmount,       // %, how hard the key pushes the band down
+    kAmount,       // %, the share of Max Cut a loud key takes (50% half, 100% all of it)
     kMaxCut,       // dB, the deepest the band is ever cut
-    kThreshold,    // dB, key level (in band) where ducking starts
+    kThreshold,    // dB, key level (inside Low..High) where the cut starts; full depth 18 dB above
     kLow,          // Hz, lower edge of the ducked band
     kHigh,         // Hz, upper edge of the ducked band
     kAttack,       // ms
@@ -111,6 +113,9 @@ constexpr float kSpecTopDb  = 0.0f;       // level of the top step (after the +3
 constexpr float kSpecStepDb = 2.0f;       // dB per step: 31 steps = 62 dB
 constexpr float  kMinBandRatio = 1.26f;   // High is at least this times Low (1/3 octave)
 constexpr int    kDuckFrames = 32;          // frames of the mascot pictures (punch / groove)
+constexpr float kDepthSpanDb = 18.0f;    // the cut reaches its full depth this far above Threshold
+constexpr float kBandLiftDb  = 10.0f;    // one of 12 bands is ~10 dB below the whole key: compared at +10 dB
+constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 // Spectrum ballistics, per 40 ms update (see glide): changes within kSpecJitterDb are window-to-window jitter and
 // move the column only part of the way; bigger rises show at once, bigger falls go at most kSpecDropDb per update,
@@ -162,9 +167,9 @@ public:
         using namespace mpc;
         // "Level" (id "output"): a Target's output level; on a Source the level its key goes into the Link at.
         addParam(floatParam("output",  "Level",    -24.0f, 12.0f, 0.0f, "", 1));
-        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 80.0f, "", 0));
-        addParam(floatParam("maxcut",  "Max Cut",     0.0f, kMeterMaxCutDb, 12.0f, "", 1));
-        addParam(floatParam("thresh",  "Threshold", -60.0f, 0.0f, -36.0f, "", 1));
+        addParam(floatParam("amount",  "Amount",      0.0f, 100.0f, 60.0f, "", 0));
+        addParam(floatParam("maxcut",  "Max Cut",     0.0f, kMeterMaxCutDb, 18.0f, "", 1));
+        addParam(floatParam("thresh",  "Threshold", -60.0f, 0.0f, -40.0f, "", 1));
         addParam(logParam  ("low",     "Low",        20.0f, 20000.0f, 20.0f, "", 0));
         addParam(logParam  ("high",    "High",       20.0f, 20000.0f, 630.0f, "", 0));
         addParam(logParam  ("attack",  "Attack",      0.5f, 100.0f, 1.0f, "", 1));
@@ -214,17 +219,18 @@ public:
         };
         // Program 0 is what the MPC selects when the plugin is inserted, so it equals the parameter defaults.
         program("Kick vs Bass", {});   // from the very bottom (20 Hz) to the middle of the range (630 Hz)
-        program("Make Room",    {{kAmount, 60}, {kMaxCut, 12}, {kThreshold, -36}, {kLow, 60}, {kHigh, 4000},
+        // Amount is the share of Max Cut a loud key takes, so Max Cut is how deep it goes and Amount how much of it.
+        program("Make Room",    {{kAmount, 60}, {kMaxCut, 12}, {kThreshold, -40}, {kLow, 60}, {kHigh, 4000},
                                  {kAttack, 5}, {kRelease, 150}});
-        program("Vocal Space",  {{kAmount, 50}, {kMaxCut, 6}, {kThreshold, -42}, {kLow, 250}, {kHigh, 5000},
+        program("Vocal Space",  {{kAmount, 55}, {kMaxCut, 9}, {kThreshold, -45}, {kLow, 250}, {kHigh, 5000},
                                  {kAttack, 10}, {kRelease, 220}});
-        program("Snare Pocket", {{kAmount, 70}, {kMaxCut, 9}, {kThreshold, -36}, {kLow, 150}, {kHigh, 3500},
+        program("Snare Pocket", {{kAmount, 70}, {kMaxCut, 12}, {kThreshold, -40}, {kLow, 150}, {kHigh, 3500},
                                  {kAttack, 2}, {kRelease, 140}});
-        program("Hat Hole",     {{kAmount, 60}, {kMaxCut, 8}, {kThreshold, -45}, {kLow, 5000}, {kHigh, 16000},
+        program("Hat Hole",     {{kAmount, 60}, {kMaxCut, 10}, {kThreshold, -45}, {kLow, 5000}, {kHigh, 16000},
                                  {kAttack, 0.5f}, {kRelease, 60}});
-        program("Full Pump",    {{kAmount, 100}, {kMaxCut, 24}, {kThreshold, -30}, {kLow, 20}, {kHigh, 20000},
+        program("Full Pump",    {{kAmount, 100}, {kMaxCut, 24}, {kThreshold, -36}, {kLow, 20}, {kHigh, 20000},
                                  {kAttack, 2}, {kRelease, 250}});
-        program("Gentle Glue",  {{kAmount, 35}, {kMaxCut, 4}, {kThreshold, -40}, {kLow, 80}, {kHigh, 8000},
+        program("Gentle Glue",  {{kAmount, 40}, {kMaxCut, 6}, {kThreshold, -45}, {kLow, 80}, {kHigh, 8000},
                                  {kAttack, 15}, {kRelease, 300}});
     }
 
@@ -252,7 +258,7 @@ public:
         notifyKnobsPending_ = true;
         bank_.reset();
         keyBank_.reset();
-        for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; }
+        for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; }
         outGain_ = dbToGain(get(kOutput));
         lastSeenPos_ = 0xFFFFFFFFu;
         staleSamples_ = 1 << 30;
@@ -371,8 +377,11 @@ private:
         const float amount = get(kAmount) * 0.01f;
         const float maxCut = get(kMaxCut);
         const float thresh = get(kThreshold);
-        const float att = 1.0f - std::exp(-1.0f / (0.001f * get(kAttack) * (float)sampleRate_));
-        const float rel = 1.0f - std::exp(-1.0f / (0.001f * get(kRelease) * (float)sampleRate_));
+        // The key detector per band is fast and fixed (1 ms up, 30 ms down: it follows each hit, with little ripple
+        // even at 40 Hz); Attack and Release smooth the CUT itself, once per chunk, so Release is how long the cut
+        // takes to let go however loud the key was.
+        const float dAtt = 1.0f - std::exp(-1.0f / (0.001f * (float)sampleRate_));
+        const float dRel = 1.0f - std::exp(-1.0f / (0.030f * (float)sampleRate_));
         const int listen = getInt(kListen);
 
         float keyPeak = 0.0f, grMax = 0.0f;
@@ -397,24 +406,53 @@ private:
                 for (int b = 0; b < kBands; ++b) for (int i = 0; i < m; ++i) keyBands_[b][0][i] = 0.0f;
             }
 
-            // One envelope and one cut per band: the cut follows the shape of the key's spectrum.
-            float gStart[kBands], gStep[kBands];
+            // One envelope per band (Attack / Release). The cut:
+            //   depth  = how far the key (all its bands inside Low..High together) is over Threshold, 0 at the
+            //            threshold, 1 from kDepthSpanDb above it;
+            //   shape  = each band against the key's loudest band: 1 there, 1/2 kShapeHalfDb below it, 0 at twice
+            //            that: the cut covers the part of the spectrum where the key sounds, strongest where it is
+            //            loudest, not just the one band the key peaks in;
+            //   cut    = Max Cut x Amount x depth x shape x how much of the band lies inside Low..High, where depth
+            //            is also limited by the key's own level in that band over Threshold.
+            // So Amount is the share of Max Cut a loud key takes: 50% half of it, 100% all of it.
+            float gStart[kBands], gStep[kBands], bandDb[kBands];
+            float keyPow = 0.0f, loudest = -120.0f;
             for (int i = 0; i < m; ++i) keyBand[i] = 0.0f;
             for (int b = 0; b < kBands; ++b)
             {
                 float e = bandEnv_[b];
                 const float w = weight_[b];
-                if (w <= 0.0f) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; gStart[b] = 1.0f; gStep[b] = 0.0f; continue; }   // outside Low..High
+                if (w <= 0.0f) { bandEnv_[b] = 0.0f; bandDb[b] = -120.0f; continue; }   // outside Low..High
                 for (int i = 0; i < m; ++i)
                 {
                     const float x = keyBands_[b][0][i];
                     const float a = std::fabs(x);
-                    e += (a > e ? att : rel) * (a - e);
+                    e += (a > e ? dAtt : dRel) * (a - e);
                     keyBand[i] += w * x;
                 }
                 bandEnv_[b] = e = flushDenormal(e);
-                float gr = 0.0f;
-                if (w > 0.0f) gr = w * mpc::clamp((gainToDb(e, -120.0f) - thresh) * amount, 0.0f, maxCut);
+                bandDb[b] = gainToDb(e, -120.0f);
+                keyPow += w * e * e;
+                loudest = std::fmax(loudest, bandDb[b]);
+            }
+            const float cAtt = 1.0f - std::exp(-(float)m / (0.001f * get(kAttack) * (float)sampleRate_));
+            const float cRel = 1.0f - std::exp(-(float)m / (0.001f * get(kRelease) * (float)sampleRate_));
+            const float keyDb = 10.0f * std::log10(keyPow + 1e-12f);
+            const float depth = mpc::clamp((keyDb - thresh) / kDepthSpanDb, 0.0f, 1.0f);
+            for (int b = 0; b < kBands; ++b)
+            {
+                const float w = weight_[b];
+                if (w <= 0.0f) { bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; gStart[b] = 1.0f; gStep[b] = 0.0f; continue; }
+                const float shape = mpc::clamp(1.0f + (bandDb[b] - loudest) / (2.0f * kShapeHalfDb), 0.0f, 1.0f);
+                // ...and only where the key itself is over Threshold in that band: the first ms of a hit spill a
+                // little into every band before the loud one is up, and that must not count as "near the loudest".
+                // A band holds ~1/12 of a full key, so it is compared at +kBandLiftDb: Threshold means the same for
+                // the band and for the whole key.
+                const float over = mpc::clamp((bandDb[b] + kBandLiftDb - thresh) / kDepthSpanDb, 0.0f, 1.0f);
+                const float want = w * maxCut * amount * std::fmin(depth, over) * shape;
+                float gr = bandCut_[b];
+                gr += (want > gr ? cAtt : cRel) * (want - gr);
+                bandCut_[b] = gr = flushDenormal(gr);
                 grMax = std::fmax(grMax, gr);
                 gStart[b] = bandGain_[b];
                 gStep[b] = (dbToGain(-gr) - gStart[b]) / (float)m;
@@ -718,6 +756,7 @@ private:
     TargetBank::Buffers bands_[kBands] = {};  // scratch: the target's bands
     KeyBank::Buffers keyBands_[kBands] = {};
     float bandEnv_[kBands] = {}, bandGain_[kBands] = {}, weight_[kBands] = {};
+    float bandCut_[kBands] = {};             // each band's cut in dB, after Attack / Release
     float lowHz_ = -1.0f, highHz_ = -1.0f, coefLow_ = -1.0f, coefHigh_ = -1.0f;
     float seenLow_ = -1.0f, seenHigh_ = -1.0f;   // Low / High as last checked by holdBandOrder()
     float outGain_ = 1.0f;

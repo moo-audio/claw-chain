@@ -12,15 +12,15 @@ MAIN: the Setup column, and a monitor over the other three columns.
   page_main.png      background: Setup panel; Monitor panel with the band view, the envelope graph, KEY / CUT meters
                      and the cat's stage
   low/high_strip.png 64 frames: dim the band view outside Low..High                   (follow Low / High)
-  env_attack/release/threshold.png  32 frames: the envelope graph                      (follow Attack, Release, Threshold)
+  env_attack/release.png  32 frames: the envelope graph                                (follow Attack, Release)
   key_strip.png      25 frames: the key level meter, -60 .. 0 dB                        (follows Key Level)
   cut_strip.png      25 frames: the gain reduction meter, 0 .. 24 dB                     (follows Reduction)
   status_strip.png    4 frames: No Key / Linked / Sending / Link Busy                (follows Status)
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
-CARVE: the Target's knobs in pairs (Q-Link groups are rows): Low | High, Amount | Max Cut, Threshold | Live view,
-  Attack | Release, around the live spectrum (32 bands).
+CARVE: the live spectrum across the top; under it two rows, each one Q-Link group: Band (Low, High, Amount, Max Cut)
+  and Envelope (Threshold, Attack, Release), with Live view beside it.
   page_carve.png     background: panels, grid, frequency labels, the Live view note
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
   ruler_source.png, legend_*.png, carve_cover.png   static, per Mode
@@ -67,7 +67,7 @@ ERR = "ffff3b5c"                            # Link Busy
 # MAIN geometry (page coordinates). The monitor spans columns 2..4; its right part is the meters and the cat.
 MON = A.span_rect(1, 3)                     # x 333, y 35, 938 x 579
 BX, BY, BW, BH = 362, 84, 568, 64           # band view: 568 x 64 x 4 x 64 frames = 9.3 MB; Low / High knobs under it
-# Envelope graph: attack | hold | release, and the threshold line (568 x 140 x 4 x 32 = 10.2 MB); Attack / Release
+# Envelope graph: attack | hold | release (568 x 140 x 4 x 32 = 10.2 MB); Attack / Release
 # knobs under it (the last row of slots)
 EX, EY, EW, EH = 362, 344, 568, 140
 EAW, EHW = 200, 36                          # attack part, hold part; release takes the rest
@@ -139,9 +139,8 @@ def page(path):
     c.line([(BX, BY + 8), (BX + BW, BY + 8)], BAND_B, 2.5, glow=2.5)
     _freq_labels(c, BX, BW, BY + BH + 6, 18, [(20, "20"), (100, "100"), (1000, "1k"), (10000, "10k"), (20000, "20k")])
 
-    # envelope graph: box, grid, the hold part; attack, release and threshold are strips over it
+    # envelope graph: box, grid, the hold part; attack and release are strips over it
     c.text("ENVELOPE", EX, EY - 38, 22, INK, "SemiBold")
-    c.text("dashed: threshold", EX + EW, EY - 38, 20, MUTED, "Regular", "ra")
     c.panel((EX - 2, EY - 2, EW + 4, EH + 4), radius=6, fill="ff000000", outline="30ffffff")
     for gy in (E_TOP, (E_TOP + E_BOT) / 2):
         c.line([(EX, EY + gy), (EX + EW, EY + gy)], "14ffffff", 1.0)
@@ -223,21 +222,6 @@ def env_release_strip(path):
             t = i / (ERW * 2) * T
             pts.append((i / 2, E_BOT - math.exp(-t / tau) * (E_BOT - E_TOP)))
         _env_curve(c, ERW, pts)
-        frames.append(c)
-    A.film_strip(frames, path)
-
-
-def env_threshold_strip(path):
-    """Threshold (-60..0 dB) as a dashed line across the graph: the key has to rise above it to cut."""
-    frames = []
-    for k in range(ENV_FRAMES):
-        thr = -60.0 + 60.0 * k / (ENV_FRAMES - 1)
-        y = E_BOT - (thr + 60.0) / 60.0 * (E_BOT - E_TOP)
-        c = A.Canvas(EW, EH)
-        x = 0
-        while x < EW:
-            c.line([(x, y), (min(x + 6, EW), y)], A.with_alpha(KEY_A, 230), 1.5)
-            x += 10
         frames.append(c)
     A.film_strip(frames, path)
 
@@ -339,12 +323,12 @@ def _row_panel(c, rect, title, title_colour=PINK):
 
 
 def _band_panel(c):
-    _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Band  (what to carve)")
+    _row_panel(c, A.row_rect(2, 0, 3, pad=ROW_PAD), "Band")
 
 
 def _envelope_panels(c, target=True):
     if target:
-        _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Envelope  (how fast)")
+        _row_panel(c, A.row_rect(3, 0, 2, pad=ROW_PAD), "Envelope")
     x, y, w, h = A.row_rect(3, 3, 3, pad=ROW_PAD)
     c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
     c.text("Draws meters, spectrum, cat", x + 12, y - 25, 17, MUTED)
@@ -494,7 +478,7 @@ def main():
     for old in ("page_duck.png", "page_dyn.png", "duck_dive.png", "duck_quack.png", "source_panel.png",
                 "page_source.png", "source_note.png", "page_spectrum.png", "page_shape.png",
                 "shape_cover_l.png", "shape_cover_r.png",
-                "carve_cover_l.png", "carve_cover_r.png", "mode_icons.png"):
+                "carve_cover_l.png", "carve_cover_r.png", "mode_icons.png", "env_threshold.png"):
         p = os.path.join(OUT, old)
         if os.path.exists(p):
             os.remove(p)
@@ -507,7 +491,6 @@ def main():
     cat_strips(os.path.join(OUT, "cat_punch.png"), os.path.join(OUT, "cat_groove.png"))
     env_attack_strip(os.path.join(OUT, "env_attack.png"))
     env_release_strip(os.path.join(OUT, "env_release.png"))
-    env_threshold_strip(os.path.join(OUT, "env_threshold.png"))
     source_cover(os.path.join(OUT, "source_cover.png"))
     spectrum_page(os.path.join(OUT, "page_carve.png"))
     carve_cover(os.path.join(OUT, "carve_cover.png"))

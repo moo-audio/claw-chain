@@ -68,19 +68,6 @@
           }
         },
         {
-          "image": "env_threshold.png",
-          "x": 362,
-          "y": 344,
-          "w": 568,
-          "h": 140,
-          "param": "Threshold",
-          "frames": 32,
-          "visibleWhen": {
-            "param": "Mode",
-            "choice": "Target"
-          }
-        },
-        {
           "image": "key_strip.png",
           "x": 988,
           "y": 74,

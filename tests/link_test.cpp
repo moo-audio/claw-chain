@@ -72,7 +72,8 @@ struct Result { double rmsKeyOn, rmsKeyOff; };
 
 // Runs source+target for `seconds`; the target hears a sine at targetHz. Measures target output RMS while the
 // key sounds (skipping the first 30 ms of each burst for the attack) and while it is silent (skipping 200 ms of release).
-static Result runPair(Inst& src, Inst& tgt, double targetHz, bool targetFirst, double seconds = 3.0, double keyHz = 100.0)
+static Result runPair(Inst& src, Inst& tgt, double targetHz, bool targetFirst, double seconds = 3.0, double keyHz = 100.0,
+                      double keyAmp = 0.8)
 {
     double sOn = 0, sOff = 0; long nOn = 0, nOff = 0;
     long frame = 0;
@@ -82,7 +83,7 @@ static Result runPair(Inst& src, Inst& tgt, double targetHz, bool targetFirst, d
         for (int i = 0; i < kBlock; ++i)
         {
             const double t = (frame + i) / kSr;
-            const float k = keyOn(t) ? (float)(0.8 * std::sin(2 * kPi * keyHz * t)) : 0.0f;
+            const float k = keyOn(t) ? (float)(keyAmp * std::sin(2 * kPi * keyHz * t)) : 0.0f;
             src.l[i] = src.r[i] = k;
             tgt.l[i] = tgt.r[i] = (float)(0.5 * std::sin(2 * kPi * targetHz * t));
         }
@@ -249,16 +250,37 @@ int main(int argc, char** argv)
         if (!ok) ++fails;
     }
 
+    // 3a. balance: Amount is the share of Max Cut a key over Threshold takes, about the same for a loud key and one
+    //     18 dB quieter. Max Cut 24 dB, Low..High 20..630 Hz, 100 Hz key and target. The cut is measured against the
+    //     untouched target (0.5 sine = -9.03 dB rms), not against the release tail.
+    {
+        Inst sb, tb; sb.open(entry); tb.open(entry);
+        sb.e->setParameter(sb.e, kMode, 1.0f);
+        sb.e->setParameter(sb.e, kLink, 6.0f / 7.0f); tb.e->setParameter(tb.e, kLink, 6.0f / 7.0f);   // link 7
+        tb.e->setParameter(tb.e, kMaxCut, 1.0f);
+        auto cutAt = [&](double amount, double keyAmp) {
+            tb.e->setParameter(tb.e, kAmount, (float)(amount / 100.0));
+            const Result r = runPair(sb, tb, 100.0, false, 3.0, 100.0, keyAmp);
+            return db(0.5 / std::sqrt(2.0)) - db(r.rmsKeyOn);
+        };
+        const double loud100 = cutAt(100, 0.8), quiet100 = cutAt(100, 0.1), loud50 = cutAt(50, 0.8), loud20 = cutAt(20, 0.8);
+        const bool ok = loud100 > 16.0 && quiet100 > 12.0 && loud50 > 7.0 && loud50 < 14.0 && loud20 < 7.0;
+        std::printf("%s  %-58s 100%%: loud %.1f quiet %.1f | 50%% %.1f | 20%% %.1f dB\n", ok ? "PASS" : "FAIL",
+                    "balance: Amount 100% presses hard, also a quiet key", loud100, quiet100, loud50, loud20);
+        if (!ok) ++fails;
+        sb.close(); tb.close();
+    }
+
     // 3b. spectral: the band is the whole range (20 Hz..20 kHz). A low key (50 Hz) cuts a 60 Hz target but leaves a
     //     3 kHz target alone (a kick has no highs); a 3 kHz key cuts the 3 kHz target and leaves 60 Hz alone.
     tgt.e->setParameter(tgt.e, kLow, 0.0f);
     tgt.e->setParameter(tgt.e, kHigh, 1.0f);
     r = runPair(src, tgt, 60.0, false, 3.0, 50.0);
-    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0, "spectral: 50 Hz key ducks a 60 Hz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 6.0, "spectral: 50 Hz key ducks a 60 Hz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
     r = runPair(src, tgt, 3000.0, false, 3.0, 50.0);
     check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 0.5, "spectral: 50 Hz key leaves a 3 kHz target alone", db(r.rmsKeyOn), db(r.rmsKeyOff));
     r = runPair(src, tgt, 3000.0, false, 3.0, 3000.0);
-    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 9.0, "spectral: 3 kHz key ducks a 3 kHz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
+    check(db(r.rmsKeyOff) - db(r.rmsKeyOn) > 6.0, "spectral: 3 kHz key ducks a 3 kHz target", db(r.rmsKeyOn), db(r.rmsKeyOff));
     r = runPair(src, tgt, 60.0, false, 3.0, 3000.0);
     check(std::fabs(db(r.rmsKeyOn) - db(r.rmsKeyOff)) < 0.5, "spectral: 3 kHz key leaves a 60 Hz target alone", db(r.rmsKeyOn), db(r.rmsKeyOff));
     tgt.e->setParameter(tgt.e, kLow, logNorm(30.0f, 20.0f, 20000.0f));
@@ -341,7 +363,7 @@ int main(int argc, char** argv)
         if (maxErr >= 1e-6) ++fails;
         const Result low = runPair(s9, t9, 100.0, false);
         const double cutFull = db(full.rmsKeyOff) - db(full.rmsKeyOn), cutLow = db(low.rmsKeyOff) - db(low.rmsKeyOn);
-        check(cutFull > 6.0 && cutLow < cutFull - 4.0, "Source Level -24 dB pushes the Target less (cut, dB)", cutFull, cutLow);
+        check(cutFull > 6.0 && cutLow < cutFull - 3.0, "Source Level -24 dB pushes the Target less (cut, dB)", cutFull, cutLow);
         s9.close(); t9.close();
     }
 
