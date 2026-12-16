@@ -132,6 +132,7 @@ enum ParamIndex
 
 enum Mode   { kModeTarget = 0, kModeKey = 1 };   // "Key" was called "Source" (same index, projects keep it)
 enum Listen { kListenFull = 0, kListenBand = 1 };
+constexpr float kRingMinHz = 150.0f;   // Ring's tone at a low edge is taken octaves up to at least this
 enum FxType { kFxOff = 0, kFxDriveT = 1, kFxBloom = 2, kFxRing = 3, kFxCrush = 4 };
 enum FxTiming { kTimingHit = 0, kTimingRelease = 1 };
 enum FxEdge { kEdgeTop = 0, kEdgeBoth = 1, kEdgeZone = 2 };
@@ -469,20 +470,37 @@ public:
                     default: return num("%.0f %%", (double)plain);
                 }
             }
-            case kFxWidth:   // how wide an edge is: Top its range in Hz, Both each edge in octaves
+            case kFxWidth:   // the range the effect works on, from the same bands as the sound (it steps with them)
             {
                 const int edge = getInt(kFxEdge);
                 if (getInt(kFx) == kFxBloom || edge == kEdgeZone) return num("%.0f %%", (double)plain);
                 const float lo = get(kLow), hi = get(kHigh);
-                const float span = std::log2(std::fmax(hi / lo, 1.0f)), band = 5.0f / 6.0f;
-                const float w = std::fmin(std::fmax(band, plain * 0.01f * span * (edge == kEdgeBoth ? 0.5f : 1.0f)), span);
-                if (edge == kEdgeBoth) return num("2 x %.1f oct", (double)w);
-                const float a = hi / std::exp2(w);
+                float w[kBands];
+                const float l0 = std::log(lo), l1 = std::log(hi);
+                for (int b = 0; b < kBands; ++b)
+                {
+                    float e0 = std::log(TargetBank::edge(b)), e1 = std::log(TargetBank::edge(b + 1));
+                    if (b == 0) e0 = std::log(10.0f);
+                    if (b == kBands - 1) e1 = std::log(30000.0f);
+                    w[b] = mpc::clamp((std::fmin(e1, l1) - std::fmax(e0, l0)) / (e1 - e0), 0.0f, 1.0f);
+                }
+                int b0[2], b1[2];
+                const int groups = edgeBands(w, edge, plain * 0.01f, false, b0, b1);
+                if (groups == 0) return num("%.0f %%", (double)plain);
+                auto from = [&](int b) { return std::fmax(TargetBank::edge(b), lo); };
+                auto to   = [&](int b) { return std::fmin(TargetBank::edge(b + 1), hi); };
+                if (groups == 2)
+                {
+                    std::snprintf(buf, sizeof(buf), "%.1f + %.1f oct", (double)std::log2(to(b1[0]) / from(b0[0])),
+                                  (double)std::log2(to(b1[1]) / from(b0[1])));
+                    out = buf;
+                    return true;
+                }
                 auto hz = [](float f, char* b, size_t n) {
                     if (f >= 1000.0f) std::snprintf(b, n, "%.1fk", f * 0.001f); else std::snprintf(b, n, "%.0f", f);
                 };
                 char fa[12], fb[12];
-                hz(a, fa, sizeof(fa)); hz(hi, fb, sizeof(fb));
+                hz(from(b0[0]), fa, sizeof(fa)); hz(to(b1[0]), fb, sizeof(fb));
                 std::snprintf(buf, sizeof(buf), "%s-%s Hz", fa, fb);
                 out = buf;
                 return true;
@@ -773,37 +791,39 @@ private:
         return mpc::clamp(v, 0.0f, 1.0f);
     }
 
+    // Which bands the effect works on (FX setup and Width's text use the same rule): Bloom and Zone all of
+    // Low..High; Top the High edge; Both each edge. An edge is one band (two if the outer one is less than half
+    // inside), plus Width's share of the rest (Both: each up to the middle). Returns the number of groups (0: none).
+    static int edgeBands(const float* weight, int edge, float width, bool bloom, int b0[2], int b1[2])
+    {
+        int lo = -1, hi = -1;
+        for (int b = 0; b < kBands; ++b) if (weight[b] > 0.0f) { if (lo < 0) lo = b; hi = b; }
+        if (lo < 0) return 0;
+        const int span = hi - lo + 1;
+        const int reach = std::max(0, (int)std::lround(width * (float)((edge == kEdgeBoth ? span / 2 : span) - 1)));
+        auto lowEdge  = [&](int& a, int& z) { a = lo; z = std::min(hi, lo + ((weight[lo] < 0.5f && lo < hi) ? 1 : 0) + reach); };
+        auto highEdge = [&](int& a, int& z) { z = hi; a = std::max(lo, hi - ((weight[hi] < 0.5f && hi > lo) ? 1 : 0) - reach); };
+        if (edge == kEdgeZone || bloom) { b0[0] = lo; b1[0] = hi; return 1; }
+        if (edge == kEdgeBoth && hi - lo >= 2) { lowEdge(b0[0], b1[0]); highEdge(b0[1], b1[1]); return 2; }
+        highEdge(b0[0], b1[0]);
+        return 1;
+    }
+
     FxSetup fxSetup()
     {
         FxSetup f;
         f.type = getInt(kFx);
         if (f.type == kFxOff) return f;
-        int lo = -1, hi = -1;
-        for (int b = 0; b < kBands; ++b) if (weight_[b] > 0.0f) { if (lo < 0) lo = b; hi = b; }
-        if (lo < 0) { f.type = kFxOff; return f; }
         const float sr = (float)sampleRate_;
-        const float loHz = lowHz_, hiHz = std::fmin(highHz_, 0.4f * sr);
-        const int edge = getInt(kFxEdge);
-        const float width = fxKnob(kFxWidth, kLfoWidth);
-        const int span = hi - lo + 1;
-        const int reach = (int)std::lround(width * (float)((edge == kEdgeBoth ? span / 2 : span) - 1));   // extra bands
-        auto lowEdge  = [&](int& a, int& z) { a = lo; z = std::min(hi, lo + ((weight_[lo] < 0.5f && lo < hi) ? 1 : 0) + std::max(reach, 0)); };
-        auto highEdge = [&](int& a, int& z) { z = hi; a = std::max(lo, hi - ((weight_[hi] < 0.5f && hi > lo) ? 1 : 0) - std::max(reach, 0)); };
-        if (edge == kEdgeZone || f.type == kFxBloom)
-        {
-            f.groups = 1; f.b0[0] = lo; f.b1[0] = hi; f.hz[0] = hiHz;
-        }
-        else if (edge == kEdgeBoth && hi - lo >= 2)
-        {
-            f.groups = 2;
-            lowEdge(f.b0[0], f.b1[0]);  f.hz[0] = loHz;
-            highEdge(f.b0[1], f.b1[1]); f.hz[1] = hiHz;
-        }
-        else
-        {
-            f.groups = 1;
-            highEdge(f.b0[0], f.b1[0]); f.hz[0] = hiHz;
-        }
+        const float hiHz = std::fmin(highHz_, 0.4f * sr);
+        // Ring's tone at a low edge: under 150 Hz a ring modulator only pumps the level (a tremolo), so the tone is
+        // taken octaves up from the edge (still in tune with it) until it is at least 150 Hz
+        float loHz = lowHz_;
+        if (f.type == kFxRing) while (loHz < kRingMinHz) loHz *= 2.0f;
+        f.groups = edgeBands(weight_, getInt(kFxEdge), fxKnob(kFxWidth, kLfoWidth), f.type == kFxBloom, f.b0, f.b1);
+        if (f.groups == 0) { f.type = kFxOff; return f; }
+        f.hz[0] = f.groups == 2 ? loHz : hiHz;
+        f.hz[1] = hiHz;
         f.drive = fxKnob(kFxDrive, kLfoDrive);
         f.tail = (int)(get(kFxTail) * 0.001f * sr);
         f.mix = fxKnob(kFxMix, kLfoMix);

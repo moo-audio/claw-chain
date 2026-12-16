@@ -650,6 +650,11 @@ int main(int argc, char** argv)
             t.e->setParameter(t.e, kFx, 0.25f);
             t.e->setParameter(t.e, kFxEdge, 0.0f); const std::string wTop = text(kFxWidth);
             t.e->setParameter(t.e, kFxEdge, 0.5f); const std::string wBoth = text(kFxWidth);
+            // Width's text steps with the bands: it must not change between two values the sound treats alike
+            std::string steps;
+            t.e->setParameter(t.e, kFxEdge, 0.0f);
+            for (int k = 0; k <= 10; ++k) { t.e->setParameter(t.e, kFxWidth, k / 10.0f); steps += text(kFxWidth) + " / "; }
+            std::printf("      Width Top 0..100%%: %s\n", steps.c_str());
             const bool ok = differ && wTop.find("Hz") != std::string::npos && wBoth.find("oct") != std::string::npos;
             std::printf("%s  %-58s %sWidth Top %s, Both %s\n", ok ? "PASS" : "FAIL", "Character / Width texts follow the effect",
                         all.c_str(), wTop.c_str(), wBoth.c_str());
