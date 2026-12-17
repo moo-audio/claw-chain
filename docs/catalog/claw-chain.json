@@ -17,6 +17,6 @@
   ],
   "license": "MIT",
   "min_os": "3.10.1",
-  "summary": "Frequency-range sidechain, Trackspacer-style: any track carves room in another only at the frequencies it plays, inside the range you set, e.g. kick vs bass or vocal vs pads. Key on the source, Target on every track that makes room. 12 bands, edge FX with LFO, live spectrum and animated visuals.",
+  "summary": "Frequency-range sidechain: any track carves room in another only at the frequencies it plays, inside the range you set, e.g. kick vs bass or vocal vs pads. Key on the source, Target on every track that makes room. 12 bands, edge FX with LFO, live spectrum and animated visuals.",
   "screenshot": "https://raw.githubusercontent.com/moo-audio/claw-chain/b5e1e7ccc42f125a32f9c052e5ac49639d0d3109/docs/screenshots/catalog-card.png"
 }

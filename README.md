@@ -1,7 +1,7 @@
 # Claw Chain
 
-**Frequency-range sidechain for Akai MPC, by Moo.** A multiband (12-band) spectral sidechain, trackspacer-style,
-with a live spectrum and edge FX:
+**Frequency-range sidechain for Akai MPC, by Moo.** A multiband (12-band) spectral sidechain with a live
+spectrum and edge FX:
 the kick carves room in the bass only at the frequencies it actually plays, and only inside the range you set.
 
 Put it on two tracks: the key track (kick, vocal…) in **Key** mode, the track that should make room (bass, pad…)
@@ -372,7 +372,7 @@ Gen1 проверен на MPC One, Gen2 — на MPC Live III. Остальны
   и если Target обработан раньше Key, он видит ключ предыдущего блока. На слух при Attack ≥ 1 ms незаметно.
 - Один Key на Link. Второй Key с тем же Link показывает **Link Busy** и не отправляет.
 - Если Key удалён или в bypass, Target через ~0.25 с перестаёт давить и показывает **No Key**.
-- 12 полос по 5/6 октавы (в Trackspacer — 32): форма ключа повторяется с этим разрешением; соседние полосы
+- 12 полос по 5/6 октавы: форма ключа повторяется с этим разрешением; соседние полосы
   перекрываются, поэтому чистый тон режет и немного соседей.
 - Индикаторы на экране квантованы: полоса — 64 положения на 3 декады, метры — 25 шагов, спектр — 32 полосы × 32 ступени.
 - Нижние полосы спектра (ниже ~200 Гц) приблизительные: короткое окно (1024 точки, ради точности по времени)
