@@ -446,7 +446,7 @@ def legend_source(path):
     """Legend for a Source: only the key line."""
     c = A.Canvas(LEG_W, LEG_H)
     c.gradient(KEY_TOP, KEY_BOT, rect=(0, 8, 22, 16))
-    c.line([(0, 9), (22, 9)], "ffc8ffe9", 2.0)
+    c.line([(0, 9), (22, 9)], KEY_CAP, 2.0)
     c.text("Key: this track's sound, as sent to the Targets", 30, 6, 18, INK)
     c.save(path)
 
@@ -489,19 +489,20 @@ def ghost_strip(path):
     A.film_strip(frames, path)
 
 
-KEY_BOT, KEY_TOP = "ff0f6b63", "ff5cf0b4"   # Source bars: deep teal at the floor up to mint (Target bars: amber to pink)
+KEY_BOT, KEY_TOP = "ff3a1d6e", "ffc07aff"   # Source bars: deep violet at the floor up to the key marks' violet
+KEY_CAP = "ffeedcff"                        # their bright cap (Target bars: amber to pink)
 
 
 def key_strip_bands(path):
-    """Source: the key's own spectrum as bars, deep teal to mint, with a bright cap. Cool colours, so a Source's
-    screen never looks like a Target's warm bars."""
+    """Source: the key's own spectrum as bars, deep violet to violet, with a bright cap: the key's colour, as
+    its marks on a Target, and never like a Target's warm bars."""
     frames = []
     for i in range(LEVELS):
         c = A.Canvas(BAR_W, GH)
         if i > 0:
             top = level_y(i)
             c.gradient(KEY_TOP, KEY_BOT, rect=(3, top, BAR_W - 6, GH - top))
-            c.line([(3, top + 1), (BAR_W - 3, top + 1)], "ffc8ffe9", 2.5, glow=3.0, glow_colour=KEYC)
+            c.line([(3, top + 1), (BAR_W - 3, top + 1)], KEY_CAP, 2.5, glow=3.0, glow_colour=KEY_TOP)
         frames.append(c)
     A.film_strip(frames, path)
 

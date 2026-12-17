@@ -143,8 +143,8 @@ A **Target** shows not the key itself but what it does to the track:
   **Key Follow** (how closely the cut follows the key's spectrum) and **Listen** (Band only: hear only the band being
   cut). Threshold, Attack and Release are on MAIN.
 
-A **Key** shows the spectrum of its own sound (the key as it goes into the Link) in columns from teal to mint: cold
-colours, so its screen cannot be mistaken for a Target's warm columns.
+A **Key** shows the spectrum of its own sound (the key as it goes into the Link) in violet columns, the colour of the key
+marks on a Target, so its screen cannot be mistaken for a Target's warm columns.
 
 ![Spectrum, Key](docs/screenshots/monitor-key.png)
 
