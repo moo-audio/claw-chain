@@ -20,8 +20,8 @@ MAIN: the Setup column, and a monitor over the other three columns.
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
 CARVE: the live spectrum across the top; under it two rows, each one Q-Link group: Band (Low, High, Amount)
-  and Envelope (Threshold, Attack, Release), with Live view beside it.
-  page_carve.png     background: panels, grid, frequency labels, the Live view note
+  and Envelope (Threshold, Attack, Release).
+  page_carve.png     background: panels, grid, frequency labels
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
   ruler_source.png, legend_*.png, carve_cover.png   static, per Mode
   spec_out.png       64 frames: a band's bar after the cut; 0-31 grey, 32-63 lit inside Low..High
@@ -293,7 +293,7 @@ def source_cover(path):
 
 # ---- CARVE page --------------------------------------------------------------------------------------------------
 # Q-Link groups are rows: the spectrum fills the top three rows (no controls there), row 4 is the Band group
-# (Low, High, Amount) and Live view. Threshold, Attack and Release are on MAIN.
+# (Low, High, Amount). Threshold, Attack and Release are on MAIN.
 SPEC = (13, 35, 1254, 420)                  # the live spectrum display, full width over rows 1-3
 GX, GY, GW, GH = 78, 78, 1169, 340          # bar area; the dB scale left of it
 RX, RY, RW, RH = GX, 46, GW, 24             # ruler with the Low / High band edges, over the bars
@@ -327,15 +327,9 @@ def _band_panel(c):
     _row_panel(c, A.row_rect(3, 0, 3, pad=ROW_PAD), "Band")
 
 
-def _live_panel(c, row=3):
-    x, y, w, h = A.row_rect(row, 3, 3, pad=ROW_PAD)
-    c.panel((x, y, w, h), radius=14, fill="b0120e16", outline="40ff5c93", top_light="18ffffff", shadow=8)
-    c.text("Live view: meters, spectrum, cat", x + 12, y - 25, 17, MUTED)
-
-
 def spectrum_page(path):
     """CARVE: the live spectrum across the top; under it the Band row (Low, High, Amount) and the
-    Envelope row (Threshold, Attack, Release) with Live view. Each row is one Q-Link group."""
+    Envelope row (Threshold, Attack, Release). Each row is one Q-Link group."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _display(c, SPEC, "Live spectrum", rule_to=LEG_X - 16)
@@ -610,7 +604,6 @@ def fx_page(path):
     c.panel((FGX - 2, FGY - 2, FGW + 4, FGH + 4), radius=5, fill="ff000000", outline="30ffffff")
     _row_panel(c, A.row_rect(1, 0, 3, pad=ROW_PAD), "Effect")
     _row_panel(c, A.row_rect(2, 0, 2, pad=ROW_PAD), "Amount")
-    _live_panel(c, row=2)
     _row_panel(c, A.row_rect(3, 0, 3, pad=ROW_PAD), "LFO")
     c.save(path)
 
@@ -679,7 +672,6 @@ def fx_cover(path):
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
     _display(c, FX_DISPLAY, "Edge FX")
-    _live_panel(c, row=2)
     x = A.SLOT_X[0]
     c.text("KEY", x + 10, 46, 22, PINK, "SemiBold")
     c.text("Edge FX colours the range a Target ducks.", x + 10, 80, 22, INK)

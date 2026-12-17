@@ -1620,10 +1620,7 @@
             "choice": "Target"
           }
         },
-        {
-          "param": "Live view",
-          "widget": "switch"
-        },
+        "empty",
         {
           "param": "LFO Target",
           "widget": "knob",
