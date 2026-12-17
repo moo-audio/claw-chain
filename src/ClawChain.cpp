@@ -242,7 +242,7 @@ public:
         i.name = "Claw Chain";
         i.vendor = "Moo";
         i.uniqueId = MPC_FOURCC('M', 'N', 'C', 'u');   // == "uid" in plugin.json
-        i.version = 1100;
+        i.version = 1200;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
