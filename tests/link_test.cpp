@@ -167,17 +167,19 @@ int main(int argc, char** argv)
             if (frame + kBlock >= stopFrame && frame < stopFrame)
             {
                 // 2b. while the key plays, the live spectrum (32 bands, indices: Key 15.., In 47.., Out 79..):
-                //   Target: no key lines; band 8 (92-114 Hz, the 100 Hz target, inside Low..High 30-200 Hz) shows a
+                //   Target: the key's marks, the same as the Source's own spectrum (band 8 lit); band 8 (92-114 Hz, the 100 Hz target,
+                //           inside Low..High 30-200 Hz) shows a
                 //           lit bar (Out >= 32) BELOW the level before ducking (In): the red cut zone is visible.
                 //   Source: its own key (100 Hz) lights band 8 (92-114 Hz), not band 24.
                 auto lv = [&](AEffect* e, int idx, float range) { return (int)std::lround(e->getParameter(e, idx) * range); };
-                int keySum = 0;
-                for (int b = 0; b < 32; ++b) keySum += lv(tgt.e, 15 + b, 31);
+                int keySum = 0;   // the Target's key marks against the Source's own picture of the same sound: same steps
+                for (int b = 0; b < 32; ++b) keySum += std::abs(lv(tgt.e, 15 + b, 31) - lv(src.e, 15 + b, 31)) > 1;
+                const int key8 = lv(tgt.e, 15 + 7, 31);
                 const int in8 = lv(tgt.e, 47 + 7, 31), out8 = lv(tgt.e, 79 + 7, 63);
                 const int src8 = lv(src.e, 15 + 7, 31), src24 = lv(src.e, 15 + 23, 31);
-                const bool ok = keySum == 0 && out8 >= 32 && in8 > 0 && out8 - 32 < in8 - 2 && src8 > src24 + 6;
-                std::printf("%s  %-58s tgt key %d in8 %d out8 %d | src key8 %d key24 %d\n", ok ? "PASS" : "FAIL",
-                            "spectrum: cut zone in band, no key lines on Target", keySum, in8, out8, src8, src24);
+                const bool ok = keySum == 0 && key8 > 0 && out8 >= 32 && in8 > 0 && out8 - 32 < in8 - 2 && src8 > src24 + 6;
+                std::printf("%s  %-58s tgt key8 %d differ %d in8 %d out8 %d | src key8 %d key24 %d\n", ok ? "PASS" : "FAIL",
+                            "spectrum: cut zone in band, key marks = the Source's", key8, keySum, in8, out8, src8, src24);
                 if (!ok) ++fails;
             }
             const int key8 = (int)std::lround(src.e->getParameter(src.e, 15 + 7) * 31);
@@ -462,6 +464,53 @@ int main(int argc, char** argv)
                     "no Source: kick on the Target shows no cut zone", worst, worstBand + 1, shown);
         if (!ok) ++fails;
         lone.close();
+    }
+
+    // 6b. MONITOR layers: a Target shows the key's level marks across the spectrum (inside and outside Low..High),
+    //     and each layer hidden
+    //     on the legend (Show Outside / Cut / Key = Hidden) stops being published; the bars after the cut stay.
+    {
+        Inst ks, kt; ks.open(entry); kt.open(entry);
+        ks.e->setParameter(ks.e, kMode, 1.0f);
+        ks.e->setParameter(ks.e, kLink, 6.0f / 7.0f); kt.e->setParameter(kt.e, kLink, 6.0f / 7.0f);   // link 7
+        kt.e->setParameter(kt.e, kLow, logNorm(100.0f, 20.0f, 20000.0f));
+        kt.e->setParameter(kt.e, kHigh, logNorm(2000.0f, 20.0f, 20000.0f));
+        enum { kShowOutside = 119, kShowCut = 120, kShowKey = 121 };
+        uint32_t nz = 777;
+        auto noise = [&]() { nz = nz * 1664525u + 1013904223u; return (float)((double)(nz >> 8) / 8388608.0 - 1.0); };
+        auto centre = [](int b) { return 20.0 * std::pow(1000.0, (b + 0.5) / 32.0); };
+        struct Seen { int keyIn = 0, keyOut = 0, cutIn = 0, outOutside = 0, barsIn = 0; };
+        auto play = [&](double seconds, bool measure) {
+            Seen sn;
+            for (long frame = 0; frame < (long)(seconds * kSr); frame += kBlock)
+            {
+                for (int i = 0; i < kBlock; ++i) { ks.l[i] = ks.r[i] = 0.5f * noise(); kt.l[i] = kt.r[i] = 0.3f * noise(); }
+                ks.run(); kt.run();
+                if (!measure || frame < (long)(0.5 * kSr)) continue;
+                for (int b = 0; b < 32; ++b)
+                {
+                    const double fc = centre(b);
+                    const bool in = fc > 150.0 && fc < 1500.0, out = fc < 60.0 || fc > 4000.0;
+                    const int key = (int)std::lround(kt.e->getParameter(kt.e, 15 + b) * 31);
+                    const int cut = (int)std::lround(kt.e->getParameter(kt.e, 47 + b) * 31);
+                    const int bar = (int)std::lround(kt.e->getParameter(kt.e, 79 + b) * 63);
+                    if (in) { sn.keyIn = std::max(sn.keyIn, key); sn.cutIn = std::max(sn.cutIn, cut); sn.barsIn = std::max(sn.barsIn, bar); }
+                    if (out) { sn.keyOut = std::max(sn.keyOut, key); sn.outOutside = std::max(sn.outOutside, bar); }
+                }
+            }
+            return sn;
+        };
+        const Seen a = play(1.5, true);
+        kt.e->setParameter(kt.e, kShowOutside, 1.0f); kt.e->setParameter(kt.e, kShowCut, 1.0f); kt.e->setParameter(kt.e, kShowKey, 1.0f);
+        play(0.3, false);
+        const Seen h = play(1.0, true);
+        const bool ok = a.keyIn > 0 && a.keyOut > 0 && a.cutIn > 0 && a.outOutside > 0 &&
+                        h.keyIn == 0 && h.keyOut == 0 && h.cutIn == 0 && h.outOutside == 0 && h.barsIn > 32;
+        std::printf("%s  %-58s key in %d out %d, cut %d, outside %d | hidden: key %d cut %d outside %d bars %d\n",
+                    ok ? "PASS" : "FAIL", "MONITOR: key marks everywhere, legend hides layers",
+                    a.keyIn, a.keyOut, a.cutIn, a.outOutside, h.keyIn, h.cutIn, h.outOutside, h.barsIn);
+        if (!ok) ++fails;
+        ks.close(); kt.close();
     }
 
     // 10. Edge FX (page FX). Two Targets on one link hear the same bass (55 Hz, harmonics 1..12) with Low..High

@@ -292,11 +292,50 @@
           }
         },
         {
-          "image": "legend_target.png",
-          "x": 660,
+          "image": "legend_main.png",
+          "x": 497,
           "y": 2,
-          "w": 600,
+          "w": 128,
           "h": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "legend_outside.png",
+          "x": 651,
+          "y": 2,
+          "w": 227,
+          "h": 32,
+          "param": "Show Outside",
+          "frames": 2,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "legend_cut.png",
+          "x": 904,
+          "y": 2,
+          "w": 205,
+          "h": 32,
+          "param": "Show Cut",
+          "frames": 2,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
+        },
+        {
+          "image": "legend_key.png",
+          "x": 1135,
+          "y": 2,
+          "w": 125,
+          "h": 32,
+          "param": "Show Key",
+          "frames": 2,
           "visibleWhen": {
             "param": "Mode",
             "choice": "Target"
@@ -327,7 +366,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 1",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 78,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 1",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -354,7 +410,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 2",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 115,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 2",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -381,7 +454,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 3",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 151,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 3",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -408,7 +498,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 4",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 188,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 4",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -435,7 +542,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 5",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 224,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 5",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -462,7 +586,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 6",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 261,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 6",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -489,7 +630,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 7",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 297,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 7",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -516,7 +674,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 8",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 334,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 8",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -543,7 +718,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 9",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 370,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 9",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -570,7 +762,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 10",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 407,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 10",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -597,7 +806,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 11",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 443,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 11",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -624,7 +850,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 12",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 480,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 12",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -651,7 +894,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 13",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 516,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 13",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -678,7 +938,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 14",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 553,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 14",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -705,7 +982,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 15",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 589,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 15",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -732,7 +1026,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 16",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 626,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 16",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -759,7 +1070,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 17",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 662,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 17",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -786,7 +1114,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 18",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 699,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 18",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -813,7 +1158,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 19",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 736,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 19",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -840,7 +1202,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 20",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 772,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 20",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -867,7 +1246,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 21",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 809,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 21",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -894,7 +1290,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 22",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 845,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 22",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -921,7 +1334,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 23",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 882,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 23",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -948,7 +1378,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 24",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 918,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 24",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -975,7 +1422,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 25",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 955,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 25",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -1002,7 +1466,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 26",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 991,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 26",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -1029,7 +1510,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 27",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 1028,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 27",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -1056,7 +1554,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 28",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 1064,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 28",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -1083,7 +1598,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 29",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 1101,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 29",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -1110,7 +1642,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 30",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 1137,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 30",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -1137,7 +1686,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 31",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 1174,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 31",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         },
         {
           "image": "spec_in.png",
@@ -1164,7 +1730,24 @@
           "w": 34,
           "h": 340,
           "param": "Key 32",
-          "frames": 32
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Key"
+          }
+        },
+        {
+          "image": "spec_keymark.png",
+          "x": 1210,
+          "y": 78,
+          "w": 34,
+          "h": 340,
+          "param": "Key 32",
+          "frames": 32,
+          "visibleWhen": {
+            "param": "Mode",
+            "choice": "Target"
+          }
         }
       ],
       "controls": [

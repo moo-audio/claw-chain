@@ -27,6 +27,8 @@ CARVE: the live spectrum across the top; under it two rows, each one Q-Link grou
   spec_out.png       64 frames: a band's bar after the cut; 0-31 grey, 32-63 lit inside Low..High
   spec_in.png        32 frames: inside the band, a translucent mint column up to the level before the cut (the cut zone)
   spec_key.png       32 frames: a band's key bar, teal to mint (Source mode)
+  spec_keymark.png   32 frames: Target, the key's level in a band (ice-blue mark over the bars)
+  legend_main/outside/cut/key.png   Target legend, one picture per item; the toggles 2 frames: shown / hidden
   The spec_* strips are shared by all 32 band columns, each column following its own parameter ("Out n" ...).
 Each strip is kept under ~12 MB decoded (w x h x 4 x frames), the SDK's limit for MPC memory.
 """
@@ -300,7 +302,8 @@ RX, RY, RW, RH = GX, 46, GW, 24             # ruler with the Low / High band edg
 NB, LEVELS = 32, 32                         # bands, level steps (must match the plugin)
 BAR_W = 34                                  # each band picture is 34 px wide at x = GX + round(b * GW / NB)
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
-DIM = "ff5a5262"                            # target after ducking, outside the band
+DIM = "ff5a5262"                            # (old flat grey, unused)
+DIM_A, DIM_B = "ff5c4a4c", "ff7a4a62"        # outside the band: the lit gradient faded to dusty rose (plays, not touched)
 CUT = "ff5cf0b4"                            # the part of the band the key cuts away: the key's mint
 KEYC = "ff5cf0b4"                           # key
 
@@ -332,7 +335,7 @@ def spectrum_page(path):
     Envelope row (Threshold, Attack, Release). Each row is one Q-Link group."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
-    _display(c, SPEC, "Live spectrum", rule_to=LEG_X - 16)
+    _display(c, SPEC, "Live spectrum", rule_to=legend_layout()[0][2] - 18)
     # ruler track
     c.panel((RX - 2, RY - 2, RW + 4, RH + 4), radius=6, fill="ff000000", outline="30ffffff")
     c.gradient(BAND_A, BAND_B, rect=(RX, RY, RW, RH), horizontal=True)
@@ -388,20 +391,55 @@ def ruler_strip(path, low_side, frames_n=48):
     A.film_strip(frames, path)
 
 
-LEG_X, LEG_Y, LEG_W, LEG_H = 660, 2, 600, 32   # legend in the display's heading row
+LEG_X, LEG_Y, LEG_W, LEG_H = 660, 2, 600, 32   # Source legend in the display's heading row
+LEG_RIGHT, LEG_GAP, LEG_SW, LEG_FONT = 1260, 26, 22, 18
+HIDDEN = " (hidden)"
+# Target legend: one picture per item, right-aligned in the heading row. "main" is always shown; the others are
+# layers a tap on the legend hides (2 frames: shown / hidden, following the Hide parameter).
+LEGEND_ITEMS = [("main", "After the cut"), ("outside", "Outside the band"), ("cut", "Cut by the key"),
+                ("key", "Key")]
 
 
-def legend_target(path):
-    """Legend for a Target: what the bars and the mint zone mean."""
-    c = A.Canvas(LEG_W, LEG_H)
-    c.gradient(LIT_B, LIT_A, rect=(0, 8, 22, 16))
-    c.text("After the cut", 30, 6, 18, INK)
-    c.rect((176, 8, 22, 16), DIM)
-    c.text("Outside the band", 206, 6, 18, INK)
-    c.rect((382, 8, 22, 16), A.with_alpha(CUT, 105))
-    c.line([(382, 9), (404, 9)], CUT, 3.0)
-    c.text("Cut by the key", 412, 6, 18, INK)
-    c.save(path)
+def legend_layout():
+    """[(key, label, x, w)] of the Target legend items; a toggle's width fits its label + " (hidden)"."""
+    f = A.font(LEG_FONT * A.SS, "Regular")
+    widths = []
+    for key, label in LEGEND_ITEMS:
+        text = label if key == "main" else label + HIDDEN
+        widths.append(LEG_SW + 8 + int(math.ceil(f.getlength(text) / A.SS)) + 2)
+    x = LEG_RIGHT - sum(widths) - LEG_GAP * (len(widths) - 1)
+    out = []
+    for (key, label), w in zip(LEGEND_ITEMS, widths):
+        out.append((key, label, x, w))
+        x += w + LEG_GAP
+    return out
+
+
+def _legend_swatch(c, key, alpha=255):
+    a = lambda col: A.with_alpha(col, alpha * int(col[:2], 16) // 255)
+    if key == "main":
+        c.gradient(LIT_B, LIT_A, rect=(0, 8, LEG_SW, 16))
+    elif key == "outside":
+        c.gradient(a(DIM_B), a(DIM_A), rect=(0, 8, LEG_SW, 16))
+    elif key == "cut":
+        c.rect((0, 8, LEG_SW, 16), A.with_alpha(CUT, 105 * alpha // 255))
+        c.line([(0, 9), (LEG_SW, 9)], a(CUT), 3.0)
+    else:   # key: the marker as drawn on the bars
+        _key_mark(c, LEG_SW / 2, 16, LEG_SW, alpha)
+
+
+def legend_item(path, key, label, w):
+    """One Target legend item. Toggles: frame 0 shown, frame 1 hidden (faded, "(hidden)" added)."""
+    frames = []
+    for hidden in ((False,) if key == "main" else (False, True)):
+        c = A.Canvas(w, LEG_H)
+        _legend_swatch(c, key, 70 if hidden else 255)
+        c.text(label + (HIDDEN if hidden else ""), LEG_SW + 8, 6, LEG_FONT, "ff6e6674" if hidden else INK)
+        frames.append(c)
+    if len(frames) == 1:
+        frames[0].save(path)
+    else:
+        A.film_strip(frames, path)
 
 
 def legend_source(path):
@@ -432,7 +470,7 @@ def bar_strip(path):
                 if lit:
                     c.gradient(LIT_B, LIT_A, rect=(3, top, BAR_W - 6, GH - top))
                 else:
-                    c.rect((3, top, BAR_W - 6, GH - top), DIM)
+                    c.gradient(DIM_B, DIM_A, rect=(3, top, BAR_W - 6, GH - top))
             frames.append(c)
     A.film_strip(frames, path)
 
@@ -464,6 +502,32 @@ def key_strip_bands(path):
             top = level_y(i)
             c.gradient(KEY_TOP, KEY_BOT, rect=(3, top, BAR_W - 6, GH - top))
             c.line([(3, top + 1), (BAR_W - 3, top + 1)], "ffc8ffe9", 2.5, glow=3.0, glow_colour=KEYC)
+        frames.append(c)
+    A.film_strip(frames, path)
+
+
+KEYMARK = "ffbfeaff"                        # Target: the key's level on the bars, ice blue (not the mint of the cut)
+
+
+def _key_mark(c, cx, y, w, alpha=255):
+    """A short ice-blue line with a small diamond in its middle: the diamonds of neighbouring bands read as the
+    key's curve, the line says which band it belongs to."""
+    col = A.with_alpha(KEYMARK, alpha)
+    dark = A.with_alpha("ff050407", alpha * 170 // 255)      # a dark edge: readable over the warm bars too
+    c.line([(cx - w / 2 + 2, y), (cx + w / 2 - 2, y)], dark, 4.0)
+    c.line([(cx - w / 2 + 2, y), (cx + w / 2 - 2, y)], A.with_alpha(KEYMARK, alpha * 170 // 255), 2.0)
+    r = 5.0
+    c.polygon([(cx, y - r - 1.5), (cx + r + 1.5, y), (cx, y + r + 1.5), (cx - r - 1.5, y)], fill=dark)
+    c.polygon([(cx, y - r), (cx + r, y), (cx, y + r), (cx - r, y)], fill=col, glow=2.5 if alpha > 200 else 0.0)
+
+
+def key_mark_strip(path):
+    """Target: the key's level in each band, a mark over the bars (frame 0: none)."""
+    frames = []
+    for i in range(LEVELS):
+        c = A.Canvas(BAR_W, GH)
+        if i > 0:
+            _key_mark(c, BAR_W / 2, level_y(i), BAR_W - 4)
         frames.append(c)
     A.film_strip(frames, path)
 
@@ -704,11 +768,13 @@ def main():
     ruler_strip(os.path.join(OUT, "ruler_low.png"), True)
     ruler_strip(os.path.join(OUT, "ruler_high.png"), False)
     ruler_source(os.path.join(OUT, "ruler_source.png"))
-    legend_target(os.path.join(OUT, "legend_target.png"))
+    for key, label, x, w in legend_layout():
+        legend_item(os.path.join(OUT, "legend_%s.png" % key), key, label, w)
     legend_source(os.path.join(OUT, "legend_source.png"))
     bar_strip(os.path.join(OUT, "spec_out.png"))
     ghost_strip(os.path.join(OUT, "spec_in.png"))
     key_strip_bands(os.path.join(OUT, "spec_key.png"))
+    key_mark_strip(os.path.join(OUT, "spec_keymark.png"))
     fx_page(os.path.join(OUT, "page_fx.png"))
     for kind in FX_TEXT:
         fx_desc(os.path.join(OUT, "fx_%s.png" % kind), kind)

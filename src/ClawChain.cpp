@@ -110,8 +110,11 @@ enum ParamIndex
     kFxMix,        // %, how much of it you hear (Drive / Crush / Ring: dry/wet of the edge; Bloom: overtone level)
     kFxGlow,       // meter: 0..31, how strong the effect is right now (read-only)
     kFxTiming,     // Hit (the effect swells with the cut) / Release (it swells as the cut lets go: "Release Swell")
-    // Unused since the sketch draws its icon per position (kFxIcon0); kept, projects store parameters by index.
-    kFxIconHi, kFxIconLo, kFxIconMid,
+    // MONITOR legend toggles (Shown / Hidden), set by a tap on the legend: a hidden layer is not published, so it
+    // vanishes from the spectrum. The bars after the cut are always shown. (Slots of three unused FX icons.)
+    kHideOutside,  // the grey bars outside Low..High
+    kHideCut,      // the mint zone: what the key cut away
+    kHideKey,      // the key's level marks over the bars
     kFxWidth,      // %, how wide an edge is: 0 one band (5/6 octave) at the edge, 100 all of Low..High from it
     // The FX page sketch: 24 slots across it, each showing a piece of the effect's pattern or nothing, so the icon
     // stretches over the part of the range the effect works on (read-only). 0 = nothing there, else
@@ -289,9 +292,9 @@ public:
         addParam(floatParam("fxmix",    "Mix",    0.0f, 100.0f, 50.0f, "", 0));
         addParam(intParam("fxglow",     "FX Glow", 0, kFxGlowSteps - 1, 0));
         addParam(choiceParam("fxtime",  "Timing", {"Hit", "Release"}, kTimingHit));
-        addParam(intParam("fxicohi",  "FX Icon Hi",  0, kFxIconFrames - 1, 0));
-        addParam(intParam("fxicolo",  "FX Icon Lo",  0, kFxIconFrames - 1, 0));
-        addParam(intParam("fxicomid", "FX Icon Mid", 0, kFxIconFrames - 1, 0));
+        addParam(choiceParam("hideout", "Show Outside", {"Shown", "Hidden"}, 0));
+        addParam(choiceParam("hidecut", "Show Cut",     {"Shown", "Hidden"}, 0));
+        addParam(choiceParam("hidekey", "Show Key",     {"Shown", "Hidden"}, 0));
         addParam(floatParam("fxwidth",  "Width",  0.0f, 100.0f, 0.0f, "", 0));
         for (int k = 0; k < kFxIconPos; ++k)
         {
@@ -1240,6 +1243,7 @@ private:
             showCut_[b] = cut >= showCut_[b] ? cut : std::fmax(cut, showCut_[b] - kSpecCutFallDb);
             showOut_[b] = showIn_[b] - showCut_[b];
         }
+        const bool hideOutside = getInt(kHideOutside) == 1, hideCut = getInt(kHideCut) == 1, hideKey = getInt(kHideKey) == 1;
         for (int b = 0; b < kSpecBands; ++b)
         {
             if (sourceMode)   // a Source shows its own sound as the key; no bars
@@ -1249,23 +1253,25 @@ private:
                 publishStep(kSpecOut0 + b, 0);
                 continue;
             }
-            // A Target shows only what the key does to it: inside Low..High a lit bar (after ducking) under a red
-            // zone up to the level before ducking, i.e. exactly what was cut; outside the band the track as it is.
+            // A Target shows what the key does to it: inside Low..High a lit bar (after ducking) under a mint zone
+            // up to the level before ducking, i.e. exactly what was cut; outside the band the track as it is; and
+            // over every band the key's own level as a mark. Layers hidden on the legend are published as 0 (none).
             const float fc = moo::SpectrumAnalyzer::bandCentre(b);
             const bool inBand = fc >= coefLow_ && fc <= coefHigh_;
             const int shownOut = getInt(kSpecOut0 + b);
-            const int before = level(showIn_[b], inBand ? getInt(kSpecIn0 + b) : shownOut);
-            publishStep(kSpecKey0 + b, 0);
+            const int shownIn = getInt(kSpecIn0 + b);
+            const int before = level(showIn_[b], inBand ? (shownIn > 0 ? shownIn : shownOut - kSpecLevels) : shownOut);
+            publishStep(kSpecKey0 + b, hideKey ? 0 : level(showKey_[b], getInt(kSpecKey0 + b)));   // across the whole spectrum
             if (inBand)
             {
                 const int after = std::min(level(showOut_[b], shownOut >= kSpecLevels ? shownOut - kSpecLevels : 0), before);
-                publishStep(kSpecIn0 + b, before);
+                publishStep(kSpecIn0 + b, hideCut ? 0 : before);
                 publishStep(kSpecOut0 + b, after > 0 ? after + kSpecLevels : 0);
             }
             else
             {
                 publishStep(kSpecIn0 + b, 0);
-                publishStep(kSpecOut0 + b, before);
+                publishStep(kSpecOut0 + b, hideOutside ? 0 : before);
             }
         }
     }
