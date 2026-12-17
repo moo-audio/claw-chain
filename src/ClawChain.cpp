@@ -78,9 +78,9 @@ enum ParamIndex
     kOutput = 0,   // dB, "Level": Target: its output level. Key: no effect (hidden there): the key goes into the Link
                    // at its own level, and each Target's Threshold sets how sensitive it is. Harmless parameter 0.
     kAmount,       // %, how deep a loud key cuts: 20% ~4 dB, 50% ~12 dB, 75% ~24 dB, 100% the band gone
-    kMaxCut,       // hidden (was Max Cut; Amount sets the depth now). Programs use it to carry their Edge FX setting
-                   // (see kProgramFx): the FX parameters lie far past the programs' range, which must not reach Mode
-                   // or Link. After a program loads, reset() applies that FX setting and sets this back to 0.
+    kMaxCut,       // hidden (was Max Cut; Amount sets the depth now). Programs use it to carry their number + 1, so
+                   // reset() can set what lies past the programs' range (their Edge FX setting and Key Follow), which
+                   // must not reach Mode or Link. After a program loads, reset() applies those and sets this back to 0.
     kThreshold,    // dB, key level (inside Low..High) where the cut starts; full depth 18 dB above
     kLow,          // Hz, lower edge of the ducked band
     kHigh,         // Hz, upper edge of the ducked band
@@ -171,10 +171,11 @@ constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loud
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 constexpr double kCatIdleSeconds = 4.0;
 
-// The Edge FX setting each built-in program carries (in parameter 2, see kMaxCut): FX, Edge, Drive, Tail (ms), Mix,
+// The Edge FX settings the built-in programs use (each program names one in programExtra_, see kMaxCut): FX, Edge, Drive, Tail (ms), Mix,
 // Timing, Width, LFO target, shape, rate (index into kLfoRates), depth. Number 1 = no effect, every FX knob at its
 // default.
 struct ProgramFx { int fx, edge; float drive, tail, mix; int timing; float width; int lfo, shape, rate; float depth; };
+struct ProgramExtra { int fx; float keyFollow; };   // per built-in program: its kProgramFx entry and Key Follow
 constexpr ProgramFx kProgramFx[] = {
     { 0, 0,  0,   0,   0, 0,  0, 0, 0, 14,  0 },   // 0: unused (parameter 2 at 0 = nothing to apply)
     { 0, 0, 50,   0,  50, 0,  0, 0, 0, 14, 50 },   // 1: no effect
@@ -321,14 +322,17 @@ public:
         snapIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         snapOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
 
-        // Built-in programs: Output..Listen only (see enum), plus their Edge FX setting (kProgramFx, carried in
-        // parameter 2). Unlisted values = defaults; no FX setting given = no effect.
-        auto program = [this](const char* name, std::initializer_list<std::pair<int, float>> overrides, int fx = 1)
+        // Built-in programs: Output..Listen only (see enum), plus what lies past that range: their Edge FX setting
+        // (kProgramFx) and Key Follow. Parameter 2 carries the program's number + 1, reset() looks both up in
+        // programExtra_. Unlisted values = defaults; no FX setting given = no effect; Key Follow 50% unless given.
+        auto program = [this](const char* name, std::initializer_list<std::pair<int, float>> overrides, int fx = 1,
+                              float keyFollow = 50.0f)
         {
             std::vector<float> v((size_t)kProgramParams);
             for (int i = 0; i < kProgramParams; ++i) v[(size_t)i] = param(i).def;
             for (const auto& o : overrides) v[(size_t)o.first] = o.second;
-            v[(size_t)kMaxCut] = (float)fx;
+            programExtra_.push_back({fx, keyFollow});
+            v[(size_t)kMaxCut] = (float)programExtra_.size();
             addProgram(name, std::move(v));
         };
         // Program 0 is what the MPC selects when the plugin is inserted, so it equals the parameter defaults (and
@@ -338,19 +342,19 @@ public:
         program("Make Room",    {{kAmount, 55}, {kThreshold, -40}, {kLow, 60}, {kHigh, 4000},
                                  {kAttack, 5}, {kRelease, 150}});
         program("Vocal Space",  {{kAmount, 45}, {kThreshold, -45}, {kLow, 250}, {kHigh, 5000},
-                                 {kAttack, 10}, {kRelease, 220}});
+                                 {kAttack, 10}, {kRelease, 220}}, 1, 75.0f);   // only where the voice is
         program("Snare Pocket", {{kAmount, 60}, {kThreshold, -40}, {kLow, 150}, {kHigh, 3500},
                                  {kAttack, 2}, {kRelease, 140}});
         program("Hat Hole",     {{kAmount, 50}, {kThreshold, -45}, {kLow, 5000}, {kHigh, 16000},
-                                 {kAttack, 0.5f}, {kRelease, 60}});
+                                 {kAttack, 0.5f}, {kRelease, 60}}, 1, 70.0f);  // a hole the shape of the hat
         program("Full Pump",    {{kAmount, 100}, {kThreshold, -36}, {kLow, 20}, {kHigh, 20000},
-                                 {kAttack, 2}, {kRelease, 250}});
+                                 {kAttack, 2}, {kRelease, 250}}, 1, 0.0f);     // the whole range alike: a plain pump
         program("Gentle Glue",  {{kAmount, 30}, {kThreshold, -45}, {kLow, 80}, {kHigh, 8000},
-                                 {kAttack, 15}, {kRelease, 300}});
+                                 {kAttack, 15}, {kRelease, 300}}, 1, 25.0f);   // even, no dips by frequency
         // With an Edge FX
         program("Gritty Bass",  {{kAmount, 65}, {kLow, 20}, {kHigh, 500}, {kRelease, 120}}, 2);
         program("Ring Pump",    {{kAmount, 60}, {kThreshold, -40}, {kLow, 60}, {kHigh, 2500},
-                                 {kAttack, 3}, {kRelease, 200}}, 3);
+                                 {kAttack, 3}, {kRelease, 200}}, 3, 30.0f);    // a pump: fairly even
         program("Bloom Bass",   {{kAmount, 85}, {kLow, 20}, {kHigh, 315}, {kAttack, 1}, {kRelease, 140}}, 4);
     }
 
@@ -379,10 +383,12 @@ public:
         notifyKnobsPending_ = true;
         // a program just loaded: apply the Edge FX setting it carries, then clear it, so a saved project (which
         // keeps parameter 2 at 0) never has its own FX settings replaced
-        const int pfx = (int)std::lround(get(kMaxCut));
-        if (pfx >= 1 && pfx < kNumProgramFx && std::fabs(get(kMaxCut) - (float)pfx) < 0.05f)
+        const int pno = (int)std::lround(get(kMaxCut));
+        if (pno >= 1 && pno <= (int)programExtra_.size() && std::fabs(get(kMaxCut) - (float)pno) < 0.05f)
         {
-            const ProgramFx& f = kProgramFx[pfx];
+            const ProgramExtra& pe = programExtra_[(size_t)(pno - 1)];
+            const ProgramFx& f = kProgramFx[pe.fx >= 0 && pe.fx < kNumProgramFx ? pe.fx : 1];
+            set(kKeyFollow, pe.keyFollow);
             set(kFx, (float)f.fx); set(kFxEdge, (float)f.edge); set(kFxDrive, f.drive); set(kFxTail, f.tail);
             set(kFxMix, f.mix); set(kFxTiming, (float)f.timing); set(kFxWidth, f.width);
             set(kLfoTarget, (float)f.lfo); set(kLfoShape, (float)f.shape); set(kLfoRate, (float)f.rate); set(kLfoDepth, f.depth);
@@ -1361,6 +1367,7 @@ private:
     uint32_t lfoRand_ = 22222u;
     mpc::Transport transport_;                 // this block's transport (tempo, song position)
     bool fxActiveNow_ = false;
+    std::vector<ProgramExtra> programExtra_;   // filled once in the constructor, read in reset()
     float fxTextKey_ = -1.0f;                  // FX / Edge / Low / High as Character's and Width's texts last showed                 // the effect played in this block (amount > 1%): the LFO runs
     float fxHoldCount_[2] = {}, fxHold_[2][2] = {};   // Crush: samples left to hold, the held values
     Biquad fxHp_[2][2];

@@ -576,11 +576,18 @@ int main(int argc, char** argv)
                             std::lround(t.e->getParameter(t.e, 150) * 3) == 2;   // LFO on Width
             const bool keep = std::lround(t.e->getParameter(t.e, kMode)) == 1 && std::fabs(t.e->getParameter(t.e, kLink) - 5.0f / 7.0f) < 0.01;
             const bool clear = t.e->getParameter(t.e, 2) < 0.001f;
+            const bool kfRing = std::fabs(plain(kKeyFollow, 100) - 30) < 0.5;
+            prog(5);                                  // Full Pump: the whole range alike
+            const bool kfPump = std::fabs(plain(kKeyFollow, 100) - 0) < 0.5;
+            prog(2);                                  // Vocal Space: only where the voice is
+            const bool kfVocal = std::fabs(plain(kKeyFollow, 100) - 75) < 0.5 && plain(kFx, 4) < 0.5;
             prog(0);
-            const bool a2 = plain(kFx, 4) < 0.5 && std::lround(plain(kFxTiming, 1)) == 0;
-            const bool ok = a0 && a1 && a2 && keep && clear;
-            std::printf("%s  %-58s %d %d %d keep %d clear %d\n", ok ? "PASS" : "FAIL", "Programs: Amount 70 default, FX presets, Mode/Link kept",
-                        a0, a1, a2, keep, clear);
+            const bool a2 = plain(kFx, 4) < 0.5 && std::lround(plain(kFxTiming, 1)) == 0 &&
+                            std::fabs(plain(kKeyFollow, 100) - 50) < 0.5;
+            const bool kf = kfRing && kfPump && kfVocal;
+            const bool ok = a0 && a1 && a2 && keep && clear && kf;
+            std::printf("%s  %-58s %d %d %d keep %d clear %d keyfollow %d%d%d\n", ok ? "PASS" : "FAIL", "Programs: defaults, FX, Key Follow, Mode/Link kept",
+                        a0, a1, a2, keep, clear, kfRing, kfPump, kfVocal);
             if (!ok) ++fails;
             t.close();
         }
