@@ -12,12 +12,12 @@ pad. **Amount** is the one strength knob: 20% a touch, 50% clearly, 100% the ran
 - **Sidechain without routing**: the MPC gives insert effects no sidechain input, so two instances talk to each
   other directly (Link 1–8, one Key can feed several Targets).
 - **Frequency range control** (Low / High), Amount, Threshold, Attack, Release, Listen Band only.
-- **Edge FX** (experimental): Drive, Bloom or Ring on the edge of the ducked range, as hard as the key ducks it.
+- **Edge FX** (experimental): Drive, Bloom, Ring or Crush on the edge of the ducked range, as hard as the key ducks it.
 - **Gen1 and Gen2**: 32-bit and 64-bit MPCs, MPC 3 desktop, Knob FX on the MPC Sample.
 - **Light when idle**: when the track and the key are both silent (transport stopped), the filter banks sleep and a
   Target costs about a tenth of its playing CPU; the first sound wakes it with no delay and no change in the sound.
 - **Tested** (v1.0.0): MPC Live III (Gen2) and MPC One (Gen1) standalone, MPC OS 3.11.0; MPC 3 desktop 3.11.0
-  on Windows. Details in "Где проверено" below.
+  on Windows. Details in "Where it was tested" below.
 
 Keywords: sidechain, spectral sidechain, multiband sidechain, frequency-range ducking, dynamic EQ, trackspacer,
 kick and bass, make room, mix space.
@@ -30,240 +30,251 @@ and as Knob FX on the MPC Sample.
 
 ---
 
-## Как это работает
+## How it works
 
-У эффектов на MPC только 2 входа: отдельного sidechain-входа нет. Поэтому плагин работает **парой инстансов**:
+Effects on the MPC get only 2 inputs: there is no separate sidechain input. So the plugin works as **a pair of
+instances**:
 
-| Трек | Mode | Что делает |
+| Track | Mode | What it does |
 |---|---|---|
-| Кик / вокал (ключ) | **Key** | Пропускает свой звук без изменений и отправляет его (моно, со своим уровнем) в общий «линк» 1–8 |
-| Бас / пэд (цель) | **Target** | Слушает Key с тем же **Link** и приглушает у себя внутри **Low…High** те частоты, где звучит ключ |
+| Kick / vocal (the key) | **Key** | Passes its own sound through unchanged and sends it (mono, at its own level) into a shared "link" 1–8 |
+| Bass / pad (the target) | **Target** | Listens to the Key on the same **Link** and pushes down, inside **Low…High**, the frequencies where the key plays |
 
-Оба инстанса живут в одном процессе MPC и обмениваются звуком через общую память (lock-free кольцевой буфер,
-один писатель — много читателей). Можно держать до 8 независимых пар (Link 1…8), а один Key может давить
-сразу несколько Target'ов с тем же Link.
+Both instances live in the same MPC process and exchange audio through shared memory (a lock-free ring buffer, one
+writer, many readers). Up to 8 independent pairs (Link 1…8) can run at once, and one Key can duck several Targets
+on the same Link.
 
-Сигнальная цепь Target — **спектральная**: подавление повторяет форму спектра ключа.
+The Target's signal chain is **spectral**: the cut follows the shape of the key's spectrum.
 
 ```
-key (из линка) -> банк из 12 полос -> уровень ключа в каждой полосе
-               -> в каждой полосе: глубина от Amount (20 % ~4 dB, 50 % ~12 dB, 75 % ~24 dB, 100 % — полоса глушится)
-                  x глубина (насколько ключ выше Threshold; полная — на 18 dB выше)
-                  x форма (1 там, где ключ громче всего; не меньше 0.7 в остальной полосе Low..High,
-                    с ростом Amount выравнивается: при 100 % вся полоса одинаково)
-                  x доля полосы внутри Low..High
-               -> Attack / Release сглаживают само подавление      = подавление этой полосы
+key (from the link) -> 12-band bank -> the key's level in each band
+                    -> in each band: depth from Amount (20 % ~4 dB, 50 % ~12 dB, 75 % ~24 dB, 100 % the band is muted)
+                       x how far the key is above Threshold (full depth 18 dB above it)
+                       x shape (1 where the key is loudest; elsewhere in Low..High at least 1 - Key Follow)
+                       x the part of the band inside Low..High
+                    -> Attack / Release smooth the cut itself              = this band's cut
 
-свой вход -> банк из 12 полос Linkwitz-Riley (с фазовой компенсацией) -> полоса x её усиление -> сумма -> Level
+own input -> 12-band Linkwitz-Riley bank (phase compensated) -> band x its gain -> sum -> Level
 ```
 
-Полосы — по 5/6 октавы: ~36, 63, 112, 200, 356, 632 Гц, 1.1, 2, 3.6, 6.3, 11 кГц. Сильнее всего
-давится там, где громче всего ключ. Сколько достаётся остальной полосе Low…High, решает **Key Follow**
-(страница MONITOR): 100 % — давится только там, где звучит ключ (кик с отрезанными низами низы баса не трогает),
-0 % — вся полоса одинаково, как обычный дакер; посередине каждая полоса получает не меньше (100 % − Key Follow)
-от самого глубокого выреза. По умолчанию 50 %: бас уступает кику и в гармониках выше кика, но заметно меньше,
-чем там, где звучит кик. Замер
-(тон в полосе, громкий ключ): Amount 20 % — тише на 4 dB, 50 % — на 12 dB,
-100 % — на 65 dB, то есть в полосе на ударах тишина. Тест: ключ 50 Гц режет цель на 60 Гц глубже, чем на 3 кГц, ключ 3 кГц — наоборот.
+The bands are 5/6 octave wide: ~36, 63, 112, 200, 356, 632 Hz, 1.1, 2, 3.6, 6.3, 11 kHz. The cut is deepest where
+the key is loudest. How much the rest of Low…High gets is set by **Key Follow** (MONITOR page): at 100 % only the
+bands where the key plays are cut (a kick with its lows filtered off leaves the bass's lows alone); at 0 % the whole
+range is cut alike, like a plain ducker; in between every band gets at least (100 % − Key Follow) of the deepest
+cut. The default is 50 %: the bass also makes room in the harmonics above the kick, but clearly less than where the
+kick plays. Measured (a tone in the band, a loud key): Amount 20 % is 4 dB quieter, 50 % 12 dB, 100 % 65 dB, i.e.
+silence in the band on every hit. Test: a 50 Hz key cuts the target deeper at 60 Hz than at 3 kHz, a 3 kHz key the
+other way round.
 
-Банк фильтров — дерево кроссоверов LR4, у каждой ветки фазовая компенсация, поэтому полосы в сумме дают ровно
-вход (плоская АЧХ, только мягкий фазовый сдвиг): без подавления Target прозрачен, подавление одной полосы — плавный
-провал без подъёмов рядом. Вне Low…High ничего не режется. Считаются только полосы внутри Low…High, поэтому узкий
-диапазон дешевле.
+The filter bank is a tree of LR4 crossovers with phase compensation on every branch, so the bands sum back to exactly
+the input (flat response, only a gentle phase shift): with no cut the Target is transparent, and cutting one band
+gives a smooth dip with no bumps next to it. Nothing outside Low…High is cut. Only the bands inside Low…High are
+computed, so a narrow range is cheaper.
 
-## Экран
+## Screen
 
-Три страницы: **MAIN** — рабочая, под рукой всё главное; **MONITOR** — большой живой спектр, ручки полосы и Listen; **FX** — экспериментальные эффекты на краю подавленного диапазона.
+Three pages: **MAIN**, the working page with everything important at hand; **MONITOR**, a large live spectrum with the
+band knobs and Listen; **FX**, experimental effects on the edge of the ducked range.
 
 ![Target](docs/screenshots/main-target.png)
 
-**MAIN, Target:** колонка **Setup** (Mode, **Amount**, Link, Level) и секция **Ducking**: полоса **Band** (подсвечено Low…High —
-то, что будет подавляться) с ручками **Low** и **High** под ней, график огибающей (как быстро подавление нарастает и
-отпускает) с ручками **Attack** и **Release** под ним; справа ручка **Threshold**, метры **KEY** и **CUT**, кот и
-статус. На MAIN есть все ручки силы и полосы; **Listen** (Band only) — на MONITOR, рядом со спектром.
+**MAIN, Target:** the **Setup** column (Mode, **Amount**, Link, Level) and the **Ducking** section: the **Band** strip
+(Low…High lit, the part that will be cut) with the **Low** and **High** knobs under it, and the envelope graph (how
+fast the cut comes in and lets go) with the **Attack** and **Release** knobs under it; on the right the **Threshold**
+knob, the **KEY** and **CUT** meters, the cat and the status. MAIN has every strength and band knob; **Listen**
+(Band only) is on MONITOR, next to the spectrum.
 
-Группы Q-Links — строки сетки (по четыре ручки слева направо). На MAIN: 1 — **Mode, Threshold**; 2 — **Amount, Low, High**;
-3 — Link; 4 — **Level, Attack, Release**.
+The Q-Link groups are the rows of the grid (four knobs, left to right). On MAIN: 1 **Mode, Threshold**; 2 **Amount,
+Low, High**; 3 Link; 4 **Level, Attack, Release**.
 
 ![Key](docs/screenshots/main-key.png)
 
-**MAIN, Key:** ручки Target скрыты, остаются Mode и Link. Ключ уходит в Link со своим настоящим уровнем, а насколько
-сильно он давит, задаёт **Threshold** на каждом Target (одному Target можно сделать чувствительнее, другому мягче).
-Громкость самого трека Key не меняется. Справа большой кот, метр **KEY** (ключ так, как его слышат Target'ы) и статус.
+**MAIN, Key:** the Target knobs are hidden; Mode and Link stay. The key goes into the Link at its real level, and how
+hard it ducks is set by **Threshold** on each Target (one Target can be more sensitive, another gentler). The Key
+track's own volume does not change. On the right: a big cat, the **KEY** meter (the key as the Targets hear it) and
+the status.
 
-**Level** есть только у Target — это его выходной уровень. У Key ручки Level нет (раньше она задавала уровень
-отправки в Link; в старых проектах, где она стояла не на 0 dB, подправьте Threshold на Target на ту же величину).
+**Level** is on the Target only: its output level. The Key has no Level knob (it used to set the send level into the
+Link; in old projects where it was not at 0 dB, move Threshold on the Target by the same amount).
 
-- **KEY** — уровень ключа в полосе (в режиме Key — уровень отправки), −60…0 dB.
-- **CUT** — сколько dB срезается прямо сейчас в самой подавленной полосе, 0…48 dB. В цветах ключа (бирюзовый → мятный): подавление — это работа ключа, а не ошибка; красным остаётся только Link Busy.
-- **Status** — No Key / Linked / Sending / Link Busy, в строке заголовка секции Ducking.
-- **Кот** — живой индикатор под метрами, справа в секции Ducking. В **Target** он бьёт лапой по колонке, насколько сильно идёт
-  подавление: сидит спокойно без него (три позы покоя по очереди: новая каждый раз, когда кот возвращается, и раз в 4 с, пока ничего не происходит), замахивается, пока срез меньше половины глубины, заданной **Amount**, и бьёт, когда
-  больше. Сильные удары идут по кругу из трёх поз: просто удар, удар с зажмуренными глазами и ярость — обеими лапами. Движение идёт за огибающей, поэтому учитывает **Attack** и **Release**. От удара колонка
-  отъезжает, диффузор прогибается, летят волны. В **Key** кот кивает в такт ключу, а колонка качает.
-  Рисунки лежат в `art-src/cat`, анимацию из них собирает `cat.py`.
+- **KEY**: the key's level in the band (in Key mode, the send level), −60…0 dB.
+- **CUT**: how many dB are cut right now in the most-cut band, 0…48 dB. In the key's colours (teal to mint): the cut is
+  the key at work, not an error; only Link Busy is red.
+- **Status**: No Key / Linked / Sending / Link Busy, in the Ducking section's title row.
+- **The cat**: a live indicator under the meters, on the right of the Ducking section. On a **Target** it punches a
+  speaker as hard as the cut goes: it sits calmly without one (three resting poses in turn: a new one each time the
+  cat comes back, and every 4 s while nothing happens), winds up while the cut is under half the depth set by
+  **Amount**, and punches when it is over. Hard hits cycle through three poses: a plain punch, a punch with eyes
+  shut, and fury with both paws. The motion follows the envelope, so it reflects **Attack** and **Release**. On a hit
+  the speaker slides away, the cone flexes and waves fly. On a **Key** the cat nods to the key and the speaker pumps.
+  The drawings are in `art-src/cat`; `cat.py` builds the animation from them.
 
   ![Cat](docs/cat.gif)
 
-KEY, CUT и Status — «живые» параметры: плагин сам обновляет их 25 раз в секунду, а картинки на экране следуют
-за ними. KEY — реальный пик ключа в полосе (а не огибающая детектора): нет ключа — нет индикации.
+KEY, CUT and Status are "live" parameters: the plugin updates them itself 25 times a second, and the pictures on
+screen follow them. KEY is the key's real peak in the band (not the detector's envelope): no key, no reading.
 
-### Страница MONITOR — живой спектр (раньше CARVE)
+### MONITOR page: live spectrum
 
 ![Spectrum](docs/screenshots/monitor-target.png)
 
-32 полосы от 20 Гц до 20 кГц, 25 обновлений в секунду. Мелкое дрожание между соседними окнами сглажено (столбик не моргает), настоящий
-подъём виден сразу, а когда звук пропадает, столбик гаснет за ~0.1–0.2 с, без ложного «хвоста». Мятная зона подавления не сглаживается:
-появляется сразу на полную глубину и отпускает за ~0.1 с — на экране столько, сколько реально срезано.
+32 bands from 20 Hz to 20 kHz, 25 updates a second. Small window-to-window jitter is smoothed (a column does not
+blink), a real rise shows at once, and when the sound stops a column falls in ~0.1–0.2 s with no false tail. The key
+(its columns in Key mode and its marks on a Target) falls slower, over Release, but no faster than 0.25 s and no
+slower than 0.5 s, so a short kick is easy to see. The mint cut zone is not smoothed: it shows at once at full depth
+and lets go in ~0.1 s, so the screen shows as much as is really cut.
 
-**Target** показывает не сам ключ, а то, что он делает с треком:
+A **Target** shows not the key itself but what it does to the track:
 
-- **внутри полосы Low…High** — яркий столбик = уровень **после** подавления, а над ним **полупрозрачная мятная зона** (цвет ключа) до уровня
-  **до** подавления: мятное — ровно то, что ключ вырезал прямо сейчас;
-- **вне полосы** — приглушённый пыльно-розовый столбик, трек **как есть**: видно, что там играет, но плагин это не
-  трогает, и взгляд остаётся на яркой полосе Low…High;
-- **метки ключа** — голубые ромбики с чёрточкой над каждым столбиком, по всему спектру: уровень ключа в этой полосе.
-  Вместе они читаются как кривая ключа, и видно, как она соотносится с вырезом;
-- **линейка сверху** — границы полосы Low/High.
-- **легенда** — тап по пункту прячет слой: Outside the band, Cut by the key, Key. Спрятанный пункт бледнеет, к нему
-  дописывается «(hidden)», а слой пропадает с монитора; повторный тап возвращает. Основные столбики (After the cut)
-  не прячутся. Что спрятано, сохраняется в проекте.
-- **шкала слева** — уровень в dB: 0 dB вверху, линия каждые 12 dB до −60 dB (шаг столбика 2 dB, шкала с наклоном
-  +3 dB/окт).
-- Спектр занимает три верхние строки во всю ширину, под ним одна строка — группа Q-Links **Band**: Low, High,
-  **Key Follow** (насколько вырез повторяет спектр ключа) и **Listen** (Band only — слышно только подавляемую полосу). Threshold, Attack и
-  Release — на MAIN.
+- **inside Low…High**: a bright column is the level **after** the cut, and above it a **translucent mint zone** (the
+  key's colour) up to the level **before** the cut: the mint is exactly what the key is cutting right now;
+- **outside the band**: a muted dusty-rose column, the track **as it is**: you see what plays there, but the plugin
+  does not touch it, and the eye stays on the bright Low…High band;
+- **key marks**: light-blue diamonds with a dash over every column, across the whole spectrum: the key's level in
+  that band. Together they read as the key's curve, so you see how it lines up with the cut;
+- **the ruler on top**: the Low/High edges of the band;
+- **the legend**: tapping an item hides that layer: Outside the band, Cut by the key, Key. A hidden item fades, gets
+  "(hidden)" after its name, and the layer leaves the monitor; tap again to bring it back. The main columns (After
+  the cut) cannot be hidden. What is hidden is saved with the project;
+- **the scale on the left**: level in dB, 0 dB at the top, a line every 12 dB down to −60 dB (2 dB per column step,
+  the scale tilted +3 dB/oct);
+- the spectrum fills the top three rows at full width; under it one row is the **Band** Q-Link group: Low, High,
+  **Key Follow** (how closely the cut follows the key's spectrum) and **Listen** (Band only: hear only the band being
+  cut). Threshold, Attack and Release are on MAIN.
 
-**Key** показывает спектр своего звука (ключа, как он уходит в Link) столбиками от бирюзового к мятному — холодные цвета, чтобы его экран нельзя было спутать с тёплыми столбиками Target.
+A **Key** shows the spectrum of its own sound (the key as it goes into the Link) in columns from teal to mint: cold
+colours, so its screen cannot be mistaken for a Target's warm columns.
 
 ![Spectrum, Key](docs/screenshots/monitor-key.png)
 
-Как это сделано: у плагинов MPC нет своего окна, экран — это JSON и картинки, привязанные к параметрам. Плагин
-25 раз в секунду **в один и тот же момент** копирует последние 1024 сэмпла (23 ms) ключа, своего входа и выхода,
-делает FFT каждого, раскладывает в 32 полосы и пишет результат в 96 служебных параметров (`Key 1…32`, `In 1…32`,
-`Out 1…32`). Каждый столбик на экране — картинка-«плёнка», которая следует за своим параметром. Шкала с наклоном
-+3 dB/окт (как у большинства анализаторов), 32 ступени по 2 dB.
+How it is done: MPC plugins have no window of their own; the screen is JSON and pictures bound to parameters. 25 times
+a second the plugin copies, **at the same moment**, the last 1024 samples (23 ms) of the key, its input and its
+output, runs an FFT on each, folds it into 32 bands and writes the result into 96 internal parameters (`Key 1…32`,
+`In 1…32`, `Out 1…32`). Every column on screen is a film-strip picture that follows its parameter. The scale is
+tilted +3 dB/oct (like most analysers), 32 steps of 2 dB.
 
-Индикация честная по времени: никакого искусственного спада, все три картинки — один и тот же момент. После того как
-ключ замолчал, спектр пустеет примерно через 75 ms, а метр KEY — примерно через 100 ms: это окно FFT, затухание
-фильтра полосы и интервал обновления экрана. Тест `tests/link_test.cpp` это проверяет (порог 120 ms).
+The timing is honest: all three pictures are the same moment. After the key stops, the KEY meter is empty in about
+100 ms (the FFT window, the band filter ringing out and the screen update interval); the key's columns take their
+0.25–0.5 s fall and are then gone, with no tail. `tests/link_test.cpp` checks this.
 
-### Страница FX — эффекты на краю подавления (экспериментально)
+### FX page: effects on the edge of the cut (experimental)
 
 ![FX](docs/screenshots/fx-target.png)
 
-Эффект окрашивает **край** диапазона Low…High — там, где кончается подавление, — и звучит тем сильнее, чем глубже
-ключ давит в этом месте. Эффект звучит только от ключа: между ударами (и без ключа вообще) его нет, на ударе он вспыхивает. Только для Target.
+The effect colours the **edge** of Low…High, where the cut ends, and sounds the harder the deeper the key cuts there.
+It sounds only from the key: between hits (and with no key at all) it is not there; on a hit it flares up. Target
+only.
 
-- **FX** — Off / **Drive** / **Bloom** / **Ring** / **Crush** (ручка; двойное касание открывает список):
-  - **Drive** — сатурация края: граница на ударе хрипит и уплотняется;
-  - **Crush** — край рассыпается в цифровую крошку: меньше бит (до ~2) и ниже частота дискретизации (до 1/30);
-  - **Ring** — кольцевая модуляция края синусом на частоте края; на ударе он уезжает вверх (до 1.6×):
-    колокольный металлический призвук. Если край ниже 150 Гц (нижний край у Both), тон берётся на октаву или
-    несколько выше, от 150 Гц: так он остаётся в тон краю, но звенит, а не просто качает громкость;
-  - **Bloom** — подавляемая полоса складывается в обертоны и выводится выше High: звук не только тише, но и
-    меняет окраску (бас уходит из-под кика, а его гармоники вспыхивают).
-- **Drive, Crush и Ring заменяют край**, а не добавляются к нему: край остаётся приглушённым, но звучит иначе —
-  подавление не теряется (в тесте громкость трека на ударах с эффектом и без отличается меньше чем на 1.1 dB).
-  Поэтому при очень глубоком подавлении (Amount около 100 %) этим эффектам почти нечего обрабатывать — край
-  глушится. **Bloom добавляет** обертоны: это новый звук выше полосы, ему замещать нечего.
-- **Character** (раньше Drive) — характер звука, и ручка показывает его в единицах эффекта: у Drive — усиление
-  («+16 dB»), у Bloom — число гармоник, у Ring — насколько уходит призвук на ударе («up to x1.31»), у Crush — биты
-  и во сколько раз ниже частота («5.8 bit, 1/8»). **Mix** — сколько эффекта слышно: у Drive, Crush, Ring это dry/wet
-  края, у Bloom — громкость обертонов. **Tail** — 0…2 с: сколько эффект держится на силе последнего удара после того, как
-  ключ отпустил, потом плавно (120 ms) спадает. 0 — эффект спадает вместе с подавлением. Без ключа эффекта нет
-  никогда, сколько бы ни стоял Tail.
-- **Edge** — где звучит: **Top** — верхний край (у High), **Both** — оба края, **Zone** — весь Low…High.
-  Bloom всегда берёт весь Low…High. **Width** — ширина края: 0 % — одна полоса (5/6 октавы) у края, 100 % —
-  весь диапазон от края (у Both — каждый край до середины). Ручка показывает ширину понятно: у Top — диапазон в герцах
-  («356–630 Hz»), у Both — ширину нижнего и верхнего края в октавах («1.7 + 0.8 oct»). Эффект захватывает целые
-  полосы, поэтому значение меняется ступенями, ровно тогда, когда меняется звук. Ручки показываются, только когда они что-то меняют:
-  при Bloom скрыты Edge и Width, при Edge = Zone — Width.
-- **LFO** — нижний ряд (LFO Target, Shape, Rate, Depth): качает **Character**, **Width** или **Mix** вокруг значения ручки (при Depth 100 % — на ±50 %
-  шкалы). **Shape**: Sine, Triangle, Saw Up, Saw Down, Square, S&H. **Rate** — одна ручка со списком: свободные
-  0.1…20 Hz и под темп хоста 4 bars…1/32 с триолями (на играющем транспорте фаза берётся из позиции песни, так что
-  LFO стоит на сетке). LFO, как и эффект, работает только от ключа: пока эффект звучит (удар и Tail), и с каждым
-  новым ударом после тишины начинает цикл сначала; когда эффект затих, LFO стоит и ручки работают как выставлены.
-  Его работу видно на схеме: Width растягивает ленту, Mix меняет её яркость. LFO Target → Off — выключен.
-- **Timing** — **Hit**: эффект вспыхивает на ударе; **Release** (*Release Swell*): эффект нарастает, когда подавление
-  отпускает — на ударе его нет, а когда полоса возвращается, край «выдыхает».
-- **Схема** — правая половина экрана, главная визуализация:
-  - мятная зона — настоящие Low…High по оси 20 Гц…20 кГц;
-  - розовая лента с узором эффекта лежит там, где он работает: у верхнего края, у обоих краёв или на всей зоне;
-    Width **растягивает** её внутрь диапазона;
-  - узор **дрожит** из стороны в сторону, пока эффект работает: от 10 % силы эффекта, сильнее — размашистее
-    (4 ступени); сила здесь без учёта Mix;
-  - **яркость** ленты — Mix (6 ступеней: при 0 % едва видна, при 100 % ярко светится);
-  - в углу — **Timing**: огибающая подавления, на которой подсвечено, когда играет эффект: удар (ON HIT) или
-    спад (ON RELEASE).
-- **EFFECT LEVEL** — маленькая полоса под описанием: насколько эффект слышен сейчас.
+- **FX**: Off / **Drive** / **Bloom** / **Ring** / **Crush** (a knob; double-tap opens the list):
+  - **Drive**: saturation of the edge; on a hit the edge rasps and thickens;
+  - **Crush**: the edge crumbles into digital grit: fewer bits (down to ~2) and a lower sample rate (down to 1/30);
+  - **Ring**: ring modulation of the edge by a sine at the edge frequency, which rises on a hit (up to 1.6×): a bell-like
+    metallic overtone. If the edge is below 150 Hz (the low edge with Both), the tone is taken one or more octaves up,
+    from 150 Hz: it stays in tune with the edge but rings instead of just pumping the volume;
+  - **Bloom**: the band being cut is folded into overtones and sent above High: the sound gets not only quieter but
+    changes colour (the bass leaves room for the kick while its harmonics flare up).
+- **Drive, Crush and Ring replace the edge** rather than add to it: the edge stays ducked but sounds different, and the
+  cut is not lost (in the test the track's level on hits with and without the effect differs by less than 1.1 dB).
+  So with a very deep cut (Amount near 100 %) these effects have almost nothing left to process: the edge is muted.
+  **Bloom adds** overtones: it is new sound above the band, with nothing to replace.
+- **Character**: the character of the sound, shown in the effect's units: for Drive the gain ("+16 dB"), for Bloom
+  the number of harmonics, for Ring how far the overtone moves on a hit ("up to x1.31"), for Crush the bits and the
+  rate division ("5.8 bit, 1/8"). **Mix**: how much effect you hear: for Drive, Crush and Ring the dry/wet of the
+  edge, for Bloom the overtones' level. **Tail**: 0…2 s, how long the effect holds at the last hit's strength after
+  the key lets go, then fades smoothly (120 ms). At 0 the effect fades with the cut. With no key there is never any
+  effect, whatever Tail is.
+- **Edge**: where it sounds: **Top**, the top edge (at High); **Both**, both edges; **Zone**, all of Low…High. Bloom
+  always takes all of Low…High. **Width**: the edge's width: 0 % one band (5/6 octave) at the edge, 100 % the whole
+  range from the edge (with Both, each edge up to the middle). The knob shows the width plainly: with Top a range in
+  hertz ("356–630 Hz"), with Both the widths of the low and high edges in octaves ("1.7 + 0.8 oct"). The effect takes
+  whole bands, so the value moves in steps, exactly when the sound changes. Knobs show only when they change
+  something: Bloom hides Edge and Width, Edge = Zone hides Width.
+- **LFO**: the bottom row (LFO Target, Shape, Rate, Depth) moves **Character**, **Width** or **Mix** around the knob's
+  value (±50 % of the scale at Depth 100 %). **Shape**: Sine, Triangle, Saw Up, Saw Down, Square, S&H. **Rate**: one
+  knob with a list: free 0.1…20 Hz, and tempo-synced 4 bars…1/32 with triplets (with the transport playing the phase
+  comes from the song position, so the LFO sits on the grid). Like the effect, the LFO runs only from the key: while
+  the effect sounds (hit and Tail), and it restarts its cycle with each new hit after silence; when the effect is
+  quiet the LFO stops and the knobs work as set. You can see it on the diagram: Width stretches the ribbon, Mix
+  changes its brightness. LFO Target Off turns it off.
+- **Timing**: **Hit**, the effect flares on the hit; **Release** (*Release Swell*), the effect swells as the cut lets
+  go: none on the hit, and as the band comes back the edge "breathes out".
+- **The diagram**, the right half of the screen, is the main visual:
+  - the mint zone is the real Low…High on a 20 Hz…20 kHz axis;
+  - a pink ribbon with the effect's pattern lies where it works: at the top edge, at both edges or over the whole
+    zone; Width **stretches** it into the range;
+  - the pattern **shakes** sideways while the effect works: from 10 % of the effect's strength, wider when stronger
+    (4 steps); the strength here ignores Mix;
+  - the ribbon's **brightness** is Mix (6 steps: barely visible at 0 %, glowing at 100 %);
+  - in the corner, **Timing**: the cut's envelope with the part where the effect plays lit: the hit (ON HIT) or the
+    release (ON RELEASE).
+- **EFFECT LEVEL**: a small bar under the description: how audible the effect is now.
 
-Эффект полный уже при подавлении 12 dB на краю. Каждый пресет задаёт и FX: у обычных он выключен, у Gritty Bass,
-Ring Pump и Bloom Bass — настроен. Нагрузка: +0.1–0.2 % ядра.
+The effect is full from a 12 dB cut at the edge. Every preset sets FX too: off in the plain ones, set up in Gritty
+Bass, Ring Pump and Bloom Bass. Cost: +0.1–0.2 % of a core.
 
-## Параметры
+## Parameters
 
-| # | Параметр | Диапазон | Назначение |
+| # | Parameter | Range | Purpose |
 |---|---|---|---|
-| 0 | Level | −24…+12 dB | Target: выходной уровень трека. Key: не действует и не показывается (сам трек не меняется). Раньше называлась Output |
-| 1 | Amount | 0…100 % | Сила подавления, единственная ручка силы: 20 % — ~4 dB, 50 % — ~12 dB, 75 % — ~24 dB, 90 % — ~40 dB, 100 % — полоса на ударе глушится полностью. По умолчанию 70 % |
-| 2 | Unused | — | Бывший Max Cut, скрыт. Пресеты передают через него свою настройку FX (сам FX лежит за пределами пресетов, а они не должны трогать Mode и Link); после загрузки пресета плагин применяет её и обнуляет этот параметр |
-| 3 | Threshold | −60…0 dB | Уровень ключа, с которого начинается подавление; на 18 dB выше — полная глубина. По умолчанию −40 dB |
-| 4 | Low | 20 Гц…20 кГц | Нижняя граница диапазона, где цель может подавляться |
-| 5 | High | 20 Гц…20 кГц | Верхняя граница (минимум 1/3 октавы выше Low). Low и High упираются друг в друга (не ближе 1/3 октавы) |
-| 6 | Attack | 0.5…100 ms | Скорость реакции на ключ |
-| 7 | Release | 10…1000 ms | Скорость восстановления |
-| 8 | Listen | Full track / Band only | Full track — обычная работа; Band only — слышно только то, что внутри Low…High (с подавлением), чтобы выставить диапазон |
-| 9 | Mode | Target / Key | Роль этого инстанса (Key раньше назывался Source; проекты открываются как прежде) |
-| 10 | Link | #1…#8 (шаги) | Номер пары: Key и Target с одним номером связаны |
-| 11 | Live view | Off / On | На экране не показывается, всегда On. Обновлять ли метры, спектр и кота (Off — меньше нагрузки, звук не меняется). Раньше называлась Meters |
-| 12–14 | Key Level, Reduction, Status | — | Индикаторы (только чтение) |
-| 15–110 | Key 1…32, In 1…32, Out 1…32 | — | Живой спектр (только чтение; плагин пишет их сам) |
-| 111 | Cat | 0…31 | Кот (только чтение; плагин пишет сам) |
-| 112 | FX | Off / Drive / Bloom / Ring / Crush | Эффект на краю подавления (страница FX). По умолчанию Off |
-| 113 | Edge | Top / Both / Zone | Где звучит эффект (Top раньше назывался Inner) |
-| 114 | Character | 0…100 % | Характер эффекта (раньше Drive); значение показывается в единицах эффекта. По умолчанию 50 % |
-| 115 | Key Follow | 0…100 % | На странице MONITOR. Насколько вырез повторяет спектр ключа: 100 % — давится только там, где звучит ключ, 0 % — вся полоса Low…High одинаково. По умолчанию 50 %. Её задаёт и каждый пресет |
-| 116 | Mix | 0…100 % | Сколько эффекта слышно (Drive/Crush/Ring — dry/wet края, Bloom — громкость обертонов). По умолчанию 50 % |
-| 117 | FX Glow | 0…31 | Сила эффекта сейчас (только чтение) |
-| 118 | Timing | Hit / Release | Hit — эффект на ударе; Release — Release Swell, на отпускании подавления |
-| 119–121 | Show Outside / Show Cut / Show Key | Shown / Hidden | Слои монитора, которые прячет тап по легенде (MONITOR). По умолчанию Shown |
-| 122 | Width | 0…100 % | Ширина края для эффекта. По умолчанию 0 % (одна полоса) |
-| 150 | LFO Target | Off / Drive / Width / Mix | Что качает LFO. По умолчанию Off |
-| 151 | Shape | Sine / Triangle / Saw Up / Saw Down / Square / S&H | Форма LFO |
-| 152 | Rate | 0.1…20 Hz, 4 bars…1/32 (с триолями) | Скорость LFO: свободная или под темп. По умолчанию 1/4 |
-| 153 | Depth | 0…100 % | Глубина LFO: 100 % — ±50 % шкалы. По умолчанию 50 % |
-| 149 | Tail | 0…2000 ms | Хвост эффекта после удара: держится столько, потом спадает за 120 ms. По умолчанию 0 |
-| 147–148 | Show Edge / Show Width | Off / On | Показывать ли Edge и Width на странице FX (только чтение; плагин ставит их сам) |
-| 123–146 | FX Icon 1…24 | — | Схема FX: кусочек ленты в каждой из 24 ячеек по частоте (эффект, яркость, дрожь или пусто; только чтение) |
+| 0 | Level | −24…+12 dB | Target: the track's output level. Key: no effect and not shown (the track itself is unchanged). Formerly Output |
+| 1 | Amount | 0…100 % | Cut strength, the one strength knob: 20 % ~4 dB, 50 % ~12 dB, 75 % ~24 dB, 90 % ~40 dB, 100 % the band is fully muted on a hit. Default 70 % |
+| 2 | Unused | — | Formerly Max Cut, hidden. Presets pass their program number through it (FX and Key Follow live outside the preset's parameters, and presets must not touch Mode and Link); after a preset loads the plugin applies its settings and resets this parameter |
+| 3 | Threshold | −60…0 dB | The key level where the cut starts; full depth 18 dB above. Default −40 dB |
+| 4 | Low | 20 Hz…20 kHz | Bottom of the range where the target can be cut |
+| 5 | High | 20 Hz…20 kHz | Top of the range (at least 1/3 octave above Low). Low and High push against each other (no closer than 1/3 octave) |
+| 6 | Attack | 0.5…100 ms | How fast it reacts to the key |
+| 7 | Release | 10…1000 ms | How fast it recovers |
+| 8 | Listen | Full track / Band only | Full track: normal; Band only: hear only what is inside Low…High (with the cut), to set the range |
+| 9 | Mode | Target / Key | This instance's role (Key was called Source; projects open as before) |
+| 10 | Link | #1…#8 (steps) | The pair number: a Key and Targets with the same number are linked |
+| 11 | Live view | Off / On | Not on screen, always On. Whether meters, spectrum and cat update (Off: less load, same sound). Formerly Meters |
+| 12–14 | Key Level, Reduction, Status | — | Indicators (read-only) |
+| 15–110 | Key 1…32, In 1…32, Out 1…32 | — | The live spectrum (read-only; the plugin writes them) |
+| 111 | Cat | 0…31 | The cat (read-only; the plugin writes it) |
+| 112 | FX | Off / Drive / Bloom / Ring / Crush | The effect on the edge of the cut (FX page). Default Off |
+| 113 | Edge | Top / Both / Zone | Where the effect sounds (Top was called Inner) |
+| 114 | Character | 0…100 % | The effect's character (formerly Drive), shown in the effect's units. Default 50 % |
+| 115 | Key Follow | 0…100 % | On the MONITOR page. How closely the cut follows the key's spectrum: 100 % only where the key plays, 0 % all of Low…High alike. Default 50 %; every preset sets it |
+| 116 | Mix | 0…100 % | How much effect you hear (Drive/Crush/Ring: dry/wet of the edge; Bloom: overtone level). Default 50 % |
+| 117 | FX Glow | 0…31 | The effect's strength now (read-only) |
+| 118 | Timing | Hit / Release | Hit: the effect on the hit; Release: Release Swell, as the cut lets go |
+| 119–121 | Show Outside / Show Cut / Show Key | Shown / Hidden | Monitor layers hidden by tapping the legend (MONITOR). Default Shown |
+| 122 | Width | 0…100 % | The edge's width for the effect. Default 0 % (one band) |
+| 123–146 | FX Icon 1…24 | — | The FX diagram: a piece of ribbon in each of 24 frequency cells (effect, brightness, shake or empty; read-only) |
+| 147–148 | Show Edge / Show Width | Off / On | Whether Edge and Width show on the FX page (read-only; the plugin sets them) |
+| 149 | Tail | 0…2000 ms | The effect's tail after a hit: holds this long, then fades in 120 ms. Default 0 |
+| 150 | LFO Target | Off / Drive / Width / Mix | What the LFO moves. Default Off |
+| 151 | Shape | Sine / Triangle / Saw Up / Saw Down / Square / S&H | LFO shape |
+| 152 | Rate | 0.1…20 Hz, 4 bars…1/32 (with triplets) | LFO speed: free or tempo-synced. Default 1/4 |
+| 153 | Depth | 0…100 % | LFO depth: 100 % is ±50 % of the scale. Default 50 % |
 
-Пресеты (меняют параметры 0–8, настройку FX и Key Follow; Mode/Link/Live view не трогают): Kick vs Bass (по умолчанию,
-Amount 70), Make Room, Vocal Space, Snare Pocket, Hat Hole, Full Pump, Gentle Glue — без FX; с FX — в таблице ниже.
-Key Follow у всех 50 %, кроме: Vocal Space 75 % (вырез только там, где голос), Hat Hole 70 % (дырка по форме хэта),
-Full Pump 0 % (вся полоса одинаково — обычная накачка), Gentle Glue 25 % (ровно, без провалов по частотам),
-Ring Pump 30 % (накачка, почти ровная).
+Presets (they set parameters 0–8, the FX settings and Key Follow; they leave Mode, Link and Live view alone): Kick vs
+Bass (default, Amount 70), Make Room, Vocal Space, Snare Pocket, Hat Hole, Full Pump, Gentle Glue without FX; the ones
+with FX are in the table below. Key Follow is 50 % in all of them except Vocal Space 75 % (cut only where the voice
+is), Hat Hole 70 % (a hole shaped like the hat), Full Pump 0 % (the whole band alike, a plain pump), Gentle Glue 25 %
+(even, no dips by frequency) and Ring Pump 30 % (a pump, nearly even).
 
-| Пресет | Полоса, Amount | FX |
+| Preset | Band, Amount | FX |
 |---|---|---|
-| Gritty Bass | 20–500 Гц, 65 % | Drive у верхнего края, Width 35 %, Character 65 %, Mix 60 %, на ударе, Tail 150 ms |
-| Ring Pump | 60–2500 Гц, 60 % | Ring на обоих краях, Width 30 %, Mix 45 %, Release Swell, Tail 250 ms; LFO качает Width треугольником в 1/4 (Depth 60 %) |
-| Bloom Bass | 20–315 Гц, 85 % | Bloom: вырезанный бас возвращается обертонами, Character 60 %, Mix 55 %, Tail 400 ms |
+| Gritty Bass | 20–500 Hz, 65 % | Drive at the top edge, Width 35 %, Character 65 %, Mix 60 %, on the hit, Tail 150 ms |
+| Ring Pump | 60–2500 Hz, 60 % | Ring on both edges, Width 30 %, Mix 45 %, Release Swell, Tail 250 ms; the LFO moves Width with a 1/4 triangle (Depth 60 %) |
+| Bloom Bass | 20–315 Hz, 85 % | Bloom: the cut bass comes back as overtones, Character 60 %, Mix 55 %, Tail 400 ms |
 
-**MPC Sample (Knob FX):** ручки — Amount, Low, High; SHIFT + ручки — Threshold, Release, Mode.
+**MPC Sample (Knob FX):** the knobs are Amount, Low, High; SHIFT + knobs are Threshold, Release, Mode.
 
-## Быстрый старт на MPC
+## Quick start on the MPC
 
-1. Трек с киком → Insert FX → External Plugins → **Claw Chain** → Mode: **Key**, Link **#1**.
-2. Трек с басом → тот же плагин → Mode: **Target**, Link **#1**. Статус должен стать **LINKED**.
-3. Пресет по умолчанию **Kick vs Bass** (Low 20 Гц, High 630 Гц: от самого низа до середины, Amount 70 %) — бас уступает
-   место кику.
-4. **Listen: Band only** — слышно, какую часть баса вы подавляете. Потом верните **Full track**.
-5. Сила — ручка **Amount**: 20 % — едва заметно, 50 % — отчётливо, 100 % — бас в полосе на ударе
-   глушится полностью. Если ключ тихий и CUT не растёт, опустите **Threshold**.
+1. Kick track → Insert FX → External Plugins → **Claw Chain** → Mode: **Key**, Link **#1**.
+2. Bass track → the same plugin → Mode: **Target**, Link **#1**. The status should read **LINKED**.
+3. The default preset **Kick vs Bass** (Low 20 Hz, High 630 Hz: from the very bottom to the mids, Amount 70 %) makes
+   the bass give way to the kick.
+4. **Listen: Band only** lets you hear which part of the bass you are cutting. Then set it back to **Full track**.
+5. Strength is the **Amount** knob: 20 % barely noticeable, 50 % clear, 100 % the bass in the band is fully muted on a
+   hit. If the key is quiet and CUT does not move, lower **Threshold**.
 
 ---
 
-## Сборка
+## Building
 
 ```
 git clone --recurse-submodules https://github.com/moo-audio/claw-chain.git
@@ -282,109 +293,115 @@ macOS / Linux:
 ./scripts/build.sh
 ```
 
-Нужен только Python 3.9+; компилятор Zig SDK скачает сам при первой сборке. Скрипт собирает плагин для
-32/64-bit MPC и для MPC desktop (Windows x64/ARM64, macOS Intel/Apple Silicon), прогоняет симулятор хоста SDK
-и двухинстансный тест линка (`tests/link_test.cpp`).
+Only Python 3.9+ is needed; the SDK downloads the Zig compiler itself on the first build. The script builds the
+plugin for 32/64-bit MPCs and for MPC desktop (Windows x64/ARM64, macOS Intel/Apple Silicon), and runs the SDK's host
+simulator and the two-instance link test (`tests/link_test.cpp`).
 
-Результат: `build/Moo - VST - Claw Chain/` — эту папку копируют в `VST2 Plugins`.
+The result is `build/Moo - VST - Claw Chain/`: copy this folder into `VST2 Plugins`.
 
-Картинки экрана рисует `art.py` (нужен Pillow: `pip install Pillow`); PNG уже лежат в `assets/`, для сборки
-они не перерисовываются.
+The screen art is drawn by `art.py` (needs Pillow: `pip install Pillow`); the PNGs are already in `assets/` and are
+not redrawn for a build.
 
-Скин экрана лежит готовым в `skins/` (сборка SDK копирует его как есть). Его делает `scripts/skin.py`: запускает
-генератор SDK (`tools/gen_ui.py`, без изменений) по `ui.json` и кладёт поверх легенды MONITOR невидимые кнопки —
-генератор картинки нажимаемыми не делает. После правки `ui.json`, `assets/` или параметров: собрать один раз,
-`py scripts/skin.py`, собрать ещё раз.
+The screen skin is ready-made in `skins/` (the SDK build copies it as is). `scripts/skin.py` makes it: it runs the
+SDK's generator (`tools/gen_ui.py`, unchanged) on `ui.json` and puts invisible buttons over the MONITOR legend (the
+generator does not make pictures tappable). After changing `ui.json`, `assets/` or the parameters: build once, run
+`py scripts/skin.py`, build again.
 
-`patches/sdk-host-sim-windows-getline.patch` — маленькая правка SDK 1.2: его симулятор хоста не компилируется на
-Windows (POSIX `getline`), из-за чего сборка не могла сгенерировать экран плагина. `build.ps1` применяет её сам.
+`patches/sdk-host-sim-windows-getline.patch` is a small fix for SDK 1.2: its host simulator does not compile on
+Windows (POSIX `getline`), so the build could not generate the plugin's screen. `build.ps1` applies it itself.
 
-## Тестирование в MPC 3 Desktop (3.11) без железа
+## Testing in MPC 3 Desktop (3.11) without hardware
 
-С MPC 3.11 desktop-версия грузит плагины, собранные этим SDK, — можно проверить всё на компьютере до переноса на MPC.
+Since MPC 3.11 the desktop version loads plugins built with this SDK, so everything can be checked on a computer
+before moving it to an MPC.
 
-1. Соберите (см. выше) и установите на этот компьютер:
+1. Build (see above) and install on this computer:
    ```powershell
    .\scripts\build.ps1 -Install
    ```
-   Плагин попадёт в `Документы\MPC 3\VST2 Plugins\Moo - VST - Claw Chain`.
-   (Вручную: скопировать папку из `build\` туда же.)
-2. Если MPC 3 открыт: **Tools > Rescan 'External' Plugins**. Если закрыт — плагин появится при следующем запуске.
-   В desktop переключателя External Plugin Support нет, плагины видны всегда.
-3. Создайте две дорожки: на одной кик/лупа барабанов, на другой бас или пэд.
-4. На первой: Insert → **External Plugins → Claw Chain**, Mode **Key**.
-   На второй: тот же плагин, Mode **Target**, Link тот же. Статус → **LINKED**, на CUT видно подавление.
-5. Проверьте Listen: Band only, пресеты, сохранение и повторное открытие проекта.
-6. После пересборки: на Windows загруженную DLL заменить нельзя — закройте проект (или MPC 3),
-   переустановите, затем уберите и снова добавьте плагин на трек.
+   The plugin goes to `Documents\MPC 3\VST2 Plugins\Moo - VST - Claw Chain`.
+   (By hand: copy the folder from `build\` there.)
+2. If MPC 3 is open: **Tools > Rescan 'External' Plugins**. If it is closed, the plugin appears on the next start.
+   The desktop has no External Plugin Support switch; plugins are always visible.
+3. Make two tracks: a kick or drum loop on one, a bass or pad on the other.
+4. On the first: Insert → **External Plugins → Claw Chain**, Mode **Key**.
+   On the second: the same plugin, Mode **Target**, same Link. Status → **LINKED**, CUT shows the cut.
+5. Check Listen: Band only, the presets, saving and reopening the project.
+6. After a rebuild: on Windows a loaded DLL cannot be replaced, so close the project (or MPC 3), reinstall, then
+   remove the plugin from the track and add it again.
 
-Что проверить именно в desktop (на компьютере это не проверить ничем другим):
-- **двигаются ли индикаторы KEY / CUT / Status** во время воспроизведения. Если нет — хост MPC не перерисовывает
-  параметры, которые плагин меняет сам; тогда полоса и ручки работают, а индикаторы стоят;
-- **не пишутся ли индикаторы в автоматизацию** при записи с автоматизацией. Если пишутся — это известное ограничение: переключателя
-  Live view на экране больше нет (подавление при этом работает как обычно).
+What to check in the desktop specifically (nothing else on a computer can check it):
+- **whether the KEY / CUT / Status indicators move** during playback. If not, the MPC host does not redraw parameters
+  the plugin changes itself; the band and knobs still work, but the indicators stand still;
+- **whether the indicators get written into automation** when recording automation. If they do, it is a known
+  limitation: the Live view switch is no longer on screen (the cut works as usual).
 
-На железе MPC: MPC OS 3.10.1+, **Preferences → Enhancements (Beta) → Enable Enhancements** и
-**External Plugin Support**; папку плагина — в `VST2 Plugins` в корне USB/SD-накопителя
-(или по сети: `python sdk/tools/mpc_remote.py add .` в developer mode).
+On MPC hardware: MPC OS 3.10.1+, **Preferences → Enhancements (Beta) → Enable Enhancements** and **External Plugin
+Support**; the plugin folder goes into `VST2 Plugins` at the root of the USB/SD drive (or over the network:
+`python sdk/tools/mpc_remote.py add .` in developer mode).
 
-## Скриншоты
+## Screenshots
 
-Все картинки экрана лежат в `docs/screenshots/` (1280 × 628, примерно 2:1, как карточка каталога Open MPC):
-`main-target.png`, `main-key.png`, `monitor-target.png`, `monitor-key.png`, `fx-target.png`. `catalog-card.png` — та же главная страница в
-1280 × 640 (ровно 2:1) для карточки каталога. Их рисует `preview_ui.py` из SDK по
-настоящим файлам экрана; на картинках спектра — примерные уровни, на MPC столбики живые.
+All screen pictures are in `docs/screenshots/` (1280 × 628, about 2:1, like an Open MPC catalog card):
+`main-target.png`, `main-key.png`, `monitor-target.png`, `monitor-key.png`, `fx-target.png`. `catalog-card.png` is the
+same main page at 1280 × 640 (exactly 2:1) for the catalog card. They are drawn by the SDK's `preview_ui.py` from the
+real screen files; the spectrum pictures show sample levels, on the MPC the columns are live.
 
-## Где проверено
+## Where it was tested
 
-| Версия | Где | Версия MPC | Дата |
+| Version | Where | MPC version | Date |
 |---|---|---|---|
 | 1.0.0 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-16 |
 | 1.0.0 | MPC One (Gen1), standalone | MPC OS 3.11.0 | 2026-12-16 |
 | 1.0.0 | MPC 3 desktop, Windows | 3.11.0 | 2026-12-16 |
 
-Gen1 проверен на MPC One, Gen2 — на MPC Live III. Остальные модели тех же поколений (Gen1: Live, Live II, X, Force)
-грузят ту же сборку, но отдельно не запускались; MPC Sample не проверялся. `tested.json` в корне репозитория — та же запись для каталога Open MPC (там только устройства, без desktop).
+Gen1 was tested on an MPC One, Gen2 on an MPC Live III. Other models of the same generations (Gen1: Live, Live II, X,
+Force) load the same build but were not run separately; the MPC Sample was not tested. `tested.json` at the root of
+the repo is the same record for the Open MPC catalog (devices only, no desktop).
 
-## Каталог Open MPC
+## Open MPC catalog
 
-Плагин подаётся в каталог [open-mpc/mpc-vst-plugins](https://github.com/open-mpc/mpc-vst-plugins) как сборка SDK:
-каталог сам перепаковывает её под Gen1 (armv7) и Gen2 (aarch64).
+The plugin is listed in the [open-mpc/mpc-vst-plugins](https://github.com/open-mpc/mpc-vst-plugins) catalog as an SDK
+build: the catalog repackages it for Gen1 (armv7) and Gen2 (aarch64) itself.
 
-- **Релиз:** GitHub release `v1.0.0` (не prerelease) с одним файлом `claw-chain-1.0.0-mpc-sdk.zip` — это
-  `dist/claw-chain-1.0.0-mpc.zip` из `tools/package.py` SDK, переименованный. Внутри папка
-  `Moo - VST - Claw Chain/` с `plugin.json` (`file32` + `file64`), `version.xml` и `Plugin Skins/TUI.json`.
-  Теги не переиспользовать: пересозданный релиз ломает SHA-256 в PR каталога.
-- **Запись каталога:** `docs/catalog/claw-chain.json` — её копия уходит PR-ом в `catalog/plugins/claw-chain.json`.
-  Картинка в ней ссылается на `catalog-card.png` по коммиту, не по ветке (правила каталога: тег или коммит).
-- **Verified Gen2:** считается каталогом каждую ночь: у последнего стабильного релиза есть запись в `tested.json`
-  (в корне репозитория) с устройством, где в названии есть «Gen2» (Live III); запись с любым другим устройством (например,
-  MPC One) даёт **Verified Gen1**.
-- **Новая версия:** поднять `version` в `plugin.json`, проверить на устройстве, добавить запись в `tested.json`,
-  выпустить релиз с новым тегом.
+- **Release:** a GitHub release `vX.Y.Z` (not a prerelease) with one file, `claw-chain-X.Y.Z-mpc-sdk.zip`: the SDK's
+  `tools/package.py` output `dist/claw-chain-X.Y.Z-mpc.zip`, renamed. Inside is the `Moo - VST - Claw Chain/` folder
+  with `plugin.json` (`file32` + `file64`), `version.xml` and `Plugin Skins/TUI.json`. Never reuse a tag: the catalog
+  converts each zip once.
+- **Catalog entry:** `docs/catalog/claw-chain.json`; a copy goes by PR to `catalog/plugins/claw-chain.json`. Its
+  picture points at `catalog-card.png` by commit, not by branch (catalog rules: a tag or a commit). A PR is needed
+  only to change the entry (summary, tags, screenshot); new releases are picked up by the catalog's scheduled job.
+- **Verified Gen2:** computed by the catalog every night: the newest stable release has a record in `tested.json` (at
+  the repo root) with a device whose name contains "Gen2" (Live III); a record with any other device (e.g. MPC One)
+  gives **Verified Gen1**.
+- **New version:** bump `version` in `plugin.json` (and `i.version` in the code), test on a device, add a record to
+  `tested.json`, publish a release with a new tag.
 
-## Ограничения (честно)
+## Limitations (honestly)
 
-- **Имя в микшере MPC**: внешним плагинам MPC режет длинные имена («Claw Sidechain» показывалось как
-  «Claw .echain»), отдельного короткого имени для слота Insert нет (`shortName` работает только на MPC Sample).
-  Поэтому имя короткое: «Claw Chain» помещается целиком.
-- **Задержка ключа до одного блока** (128 сэмплов по умолчанию ≈ 3 мс): треки обрабатываются по очереди,
-  и если Target обработан раньше Key, он видит ключ предыдущего блока. На слух при Attack ≥ 1 ms незаметно.
-- Один Key на Link. Второй Key с тем же Link показывает **Link Busy** и не отправляет.
-- Если Key удалён или в bypass, Target через ~0.25 с перестаёт давить и показывает **No Key**.
-- 12 полос по 5/6 октавы: форма ключа повторяется с этим разрешением; соседние полосы
-  перекрываются, поэтому чистый тон режет и немного соседей.
-- Индикаторы на экране квантованы: полоса — 64 положения на 3 декады, метры — 25 шагов, спектр — 32 полосы × 32 ступени.
-- Нижние полосы спектра (ниже ~200 Гц) приблизительные: короткое окно (1024 точки, ради точности по времени)
-  даёт шаг 43 Гц, это уже 1/3 октавы на 130 Гц; полосы уже шага интерполируются между соседними точками.
-- 96 служебных параметров спектра видны в списках автоматизации MPC; трогать их бессмысленно — плагин сразу
-  перезапишет. Обновление индикаторов (параметр Live view) всегда включено, переключателя на экране нет.
-- CPU: банк фильтров заметно тяжелее одной полосы. Target на десктопе: ~0.9 % ядра при Low…High 20–630 Гц,
-  ~1.5 % на всём диапазоне (плюс анализ ключа, пока Key на связи); узкий Low…High дешевле. На MPC (ARM) это в несколько раз больше: на MPC One один Target играя брал около 10 % CPU-метра.
-  В тишине (трек и ключ молчат 0.25 с, подавление и эффект затихли) банки фильтров спят: Target на десктопе
-  ~0.1 % вместо ~1.1 %. Сузьте Low…High и проверьте CPU-метр с вашими инстансами.
+- **The name in the MPC mixer**: the MPC truncates long names of external plugins ("Claw Sidechain" showed as
+  "Claw .echain"), and there is no separate short name for the Insert slot (`shortName` works only on the MPC
+  Sample). So the name is short: "Claw Chain" fits whole.
+- **Up to one block of key latency** (128 samples by default ≈ 3 ms): tracks are processed in turn, and if a Target
+  runs before its Key it sees the previous block's key. Inaudible with Attack ≥ 1 ms.
+- One Key per Link. A second Key on the same Link shows **Link Busy** and does not send.
+- If the Key is deleted or bypassed, the Target stops ducking after ~0.25 s and shows **No Key**.
+- 12 bands of 5/6 octave: the key's shape is followed at that resolution; neighbouring bands overlap, so a pure tone
+  also cuts its neighbours a little.
+- The on-screen indicators are quantised: the band has 64 positions over 3 decades, the meters 25 steps, the spectrum
+  32 bands × 32 steps.
+- The lowest spectrum bands (below ~200 Hz) are approximate: the short window (1024 points, for timing accuracy) gives
+  43 Hz bins, already 1/3 octave at 130 Hz; bands narrower than a bin are interpolated between neighbouring bins.
+- The 96 internal spectrum parameters are visible in the MPC's automation lists; there is no point touching them, the
+  plugin overwrites them at once. Indicator updates (the Live view parameter) are always on; there is no switch on
+  screen.
+- CPU: the filter bank is clearly heavier than a single band. A Target on the desktop: ~0.9 % of a core with Low…High
+  20–630 Hz, ~1.5 % over the full range (plus the key analysis while a Key is linked); a narrow Low…High is cheaper. On
+  an MPC (ARM) it is several times more: on an MPC One one playing Target took about 10 % of the CPU meter. In silence
+  (track and key quiet for 0.25 s, cut and effect faded) the filter banks sleep: a desktop Target ~0.1 % instead of
+  ~1.1 %. Narrow Low…High and watch the CPU meter with your instances.
 
-## Лицензия
+## License
 
-MIT (см. `LICENSE`). Собрано на MPC Plugin SDK (MIT, © inMusic Brands). Код VST SDK Steinberg не используется.
-DSP (RBJ biquads, Linkwitz-Riley) — из `framework/dsp` SDK и общеизвестных формул.
+MIT (see `LICENSE`). Built on the MPC Plugin SDK (MIT, © inMusic Brands). No Steinberg VST SDK code is used. The DSP
+(RBJ biquads, Linkwitz-Riley) comes from the SDK's `framework/dsp` and well-known formulas.

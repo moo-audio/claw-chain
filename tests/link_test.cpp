@@ -150,7 +150,7 @@ int main(int argc, char** argv)
 
     // 2c. timing: the key plays for 1 s, then stops. The KEY meter must be empty within 120 ms (23 ms FFT window,
     //     the band filter ringing out, one or two 40 ms updates). The key spectrum glides down but must not leave a
-    //     false tail: empty within 300 ms.
+    //     false tail: it falls over Release clamped to 250..500 ms, then is gone.
     {
         long frame = 0, stopFrame = (long)(1.0 * kSr), clearFrame = -1, specClearFrame = -1;
         int keyAtStop = -1, keyAt200 = -1;
@@ -198,7 +198,7 @@ int main(int argc, char** argv)
         std::printf("%s  %-58s %.0f ms\n", ok ? "PASS" : "FAIL", "timing: KEY meter empty after the key stops", ms);
         if (!ok) ++fails;
         const double sms = specClearFrame < 0 ? 9999.0 : (specClearFrame - stopFrame) * 1000.0 / kSr;
-        const bool ok2 = sms < 300.0;
+        const bool ok2 = sms > 150.0 && sms < 420.0;   // Release 110 ms -> 250 ms fall, then gone: no tail
         std::printf("%s  %-58s band 8: %d at stop, %d at +200 ms, empty at %.0f ms\n", ok2 ? "PASS" : "FAIL",
                     "spectrum: no false tail after the key stops", keyAtStop, keyAt200, sms);
         if (!ok2) ++fails;

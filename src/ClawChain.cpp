@@ -209,6 +209,8 @@ constexpr float kSpecJitterDb = 8.0f;
 constexpr float kSpecSmooth   = 0.25f;
 constexpr float kSpecDropDb   = 22.0f;
 constexpr float kSpecCutFallDb = 10.0f;    // the drawn cut zone lets go at most this much per update
+constexpr float kSpecKeyMinDecay = 0.25f; // the key's columns / marks fall the picture's 62 dB over Release, clamped to
+constexpr float kSpecKeyMaxDecay = 0.5f;  // these (s): a short kick stays readable, a long Release does not smear it
 constexpr float kSpecHyst   = 1.0f;       // a column moves only when the level is this many steps from the shown one
 
 // ---------------------------------------------------------------------------
@@ -1233,9 +1235,13 @@ private:
         else analyzer_.bands(dbOut_);
 
         specStage_ = 0;
+        // The key falls slower than the other columns: over Release (clamped to 0.25..0.5 s) instead of ~0.2 s, so a
+        // short kick (in one or two windows only) stays readable. Rises and jitter as for the others (see glide).
+        const float keyDecay = mpc::clamp(0.001f * get(kRelease), kSpecKeyMinDecay, kSpecKeyMaxDecay);
+        const float keyDrop = 62.0f / (keyDecay * (float)kMeterRate);
         for (int b = 0; b < kSpecBands; ++b)
         {
-            glide(showKey_[b], dbKey_[b]);
+            glide(showKey_[b], dbKey_[b], std::fmin(kSpecDropDb, keyDrop));
             glide(showIn_[b], dbIn_[b]);
             // The cut is not smoothed like the levels: a hit's cut lasts a few updates, and smoothing it showed only
             // a part of it. It shows at once, at full depth, and lets go at kSpecCutFallDb per update.
@@ -1277,14 +1283,14 @@ private:
     }
 
     // Ballistics (see kSpecJitterDb). Starts from silence (-200 dB); the floor of the picture is -62 dB.
-    static void glide(float& shown, float db)
+    static void glide(float& shown, float db, float maxDrop = kSpecDropDb)
     {
         db = std::fmax(db, -70.0f);
         shown = std::fmax(shown, -70.0f);
         const float d = db - shown;
         if (std::fabs(d) <= kSpecJitterDb) shown += kSpecSmooth * d;
         else if (d > 0.0f) shown = db;
-        else shown += std::fmax(d, -kSpecDropDb);
+        else shown += std::fmax(d, -maxDrop);
     }
 
     // The step for a level, kept at the shown step `last` while the level is within kSpecHyst steps of it.
