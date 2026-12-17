@@ -62,7 +62,7 @@ PINK = "ffff5c93"
 INK = "fff3eef2"
 MUTED = "ffa89fae"
 BAND_A, BAND_B = "ffffb347", "ffff5c93"     # band gradient (amber -> pink)
-KEY_A, KEY_B = "ff5cf0b4", "ffffe066"       # key meter (mint -> yellow)
+KEY_A, KEY_B = "ff8a4dff", "ffe6c4ff"       # key meter: violet -> pale violet, the key's colour (as on MONITOR)
 CUT_A, CUT_B = "ff168f80", "ff8dffd8"       # cut meter: the key's colours, deep teal -> bright mint (red only for errors)
 ERR = "ffff3b5c"                            # Link Busy
 
@@ -245,7 +245,7 @@ def meter_strip(path, w, h, col_a, col_b):
 
 def status_strip(path):
     """The status, in the heading row of the display column: a coloured dot and the state."""
-    states = [("NO KEY", "ff8a8094"), ("LINKED", KEY_A), ("SENDING", PINK), ("LINK BUSY", ERR)]
+    states = [("NO KEY", "ff8a8094"), ("LINKED", "ffc07aff"), ("SENDING", PINK), ("LINK BUSY", ERR)]
     frames = []
     for title, col in states:
         c = A.Canvas(TW, TH)

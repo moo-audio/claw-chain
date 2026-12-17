@@ -97,8 +97,8 @@ the status.
 **Level** is on the Target only: its output level. The Key has no Level knob (it used to set the send level into the
 Link; in old projects where it was not at 0 dB, move Threshold on the Target by the same amount).
 
-- **KEY**: the key's level in the band (in Key mode, the send level), −60…0 dB.
-- **CUT**: how many dB are cut right now in the most-cut band, 0…48 dB. In the key's colours (teal to mint): the cut is
+- **KEY**: the key's level in the band (in Key mode, the send level), −60…0 dB, in the key's violet.
+- **CUT**: how many dB are cut right now in the most-cut band, 0…48 dB. In mint, like the cut zone on MONITOR: the cut is
   the key at work, not an error; only Link Busy is red.
 - **Status**: No Key / Linked / Sending / Link Busy, in the Ducking section's title row.
 - **The cat**: a live indicator under the meters, on the right of the Ducking section. On a **Target** it punches a
