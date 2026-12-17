@@ -304,7 +304,8 @@ BAR_W = 34                                  # each band picture is 34 px wide at
 LIT_A, LIT_B = "ffffb347", "ffff5c93"       # target after ducking, inside Low..High
 DIM = "ff5a5262"                            # (old flat grey, unused)
 DIM_A, DIM_B = "ff5c4a4c", "ff7a4a62"        # outside the band: the lit gradient faded to dusty rose (plays, not touched)
-CUT = "ff5cf0b4"                            # the part of the band the key cuts away: the key's mint
+CUT = "ff78ebc8"                            # the part of the band the key cuts away: from the CUT meter's
+                                            # gradient (82 %), as bright as the old mint
 KEYC = "ff5cf0b4"                           # key
 
 
