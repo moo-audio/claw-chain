@@ -847,6 +847,48 @@ int main(int argc, char** argv)
         }
     }
 
+    // 6c. MONITOR: the cut zone is the filter bank's real cut, not the FFT's smear. A dry kick high-passed at 100 Hz
+    //     (body 110..180 Hz) cuts a 150 Hz target; the 20..45 Hz columns (no cut there) must show no cut zone, while
+    //     the 80..100 Hz ones do. With the FFT's before-minus-after, the 1024-point window smeared it down to 20 Hz.
+    {
+        struct Biq { double b0, b1, b2, a1, a2, z1 = 0, z2 = 0;
+                     double p(double x) { double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
+        auto hp = [](double f, double q) { double w = 2 * kPi * f / kSr, c = std::cos(w), a = std::sin(w) / (2 * q), n = 1 + a;
+                                           return Biq{ (1 + c) / 2 / n, -(1 + c) / n, (1 + c) / 2 / n, -2 * c / n, (1 - a) / n }; };
+        Inst ks, kt; ks.open(entry); kt.open(entry);
+        ks.e->setParameter(ks.e, kMode, 1.0f); kt.e->setParameter(kt.e, kMode, 0.0f);
+        ks.e->setParameter(ks.e, kLink, 6.0f / 7.0f); kt.e->setParameter(kt.e, kLink, 6.0f / 7.0f);
+        kt.e->setParameter(kt.e, kLow, 0.0f); kt.e->setParameter(kt.e, kHigh, logNorm(630.0f, 20.0f, 20000.0f));
+        kt.e->setParameter(kt.e, kAmount, 0.7f); kt.e->setParameter(kt.e, kKeyFollow, 1.0f);
+        Biq h1 = hp(100.0, 0.5412), h2 = hp(100.0, 1.3066);
+        double phase = 0; int lowMint = 0, midMint = 0;
+        for (long frame = 0; frame < (long)(3 * kSr); frame += kBlock)
+        {
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const double t = (frame + i) / kSr, ph = std::fmod(t, 0.5);
+                phase += 2 * kPi * (110 + 70 * std::exp(-ph / 0.03)) / kSr;
+                const double k = h2.p(h1.p(0.9 * std::sin(phase) * std::exp(-ph / 0.12)));
+                ks.l[i] = ks.r[i] = (float)k;
+                kt.l[i] = kt.r[i] = (float)(0.5 * std::sin(2 * kPi * 150.0 * t));
+            }
+            ks.run(); kt.run();
+            if (frame < (long)kSr) continue;
+            for (int b = 0; b < 8; ++b)
+            {
+                const int in = (int)std::lround(kt.e->getParameter(kt.e, 47 + b) * 31);
+                const int out = (int)std::lround(kt.e->getParameter(kt.e, 79 + b) * 63);
+                const int mint = (in > 0 && out >= 32) ? in - (out - 32) : 0;
+                if (b <= 3) lowMint = std::max(lowMint, mint); else if (b >= 6) midMint = std::max(midMint, mint);
+            }
+        }
+        const bool ok = lowMint == 0 && midMint >= 3;
+        std::printf("%s  %-58s 20..45 Hz %d steps, 80..100 Hz %d steps\n", ok ? "PASS" : "FAIL",
+                    "MONITOR: no cut zone drawn where nothing is cut", lowMint, midMint);
+        if (!ok) ++fails;
+        ks.close(); kt.close();
+    }
+
     std::printf("\nResult: %s (%d failure%s)\n", fails ? "FAIL" : "PASS", fails, fails == 1 ? "" : "s");
     return fails ? 1 : 0;
 }

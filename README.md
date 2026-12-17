@@ -121,8 +121,9 @@ screen follow them. KEY is the key's real peak in the band (not the detector's e
 32 bands from 20 Hz to 20 kHz, 25 updates a second. Small window-to-window jitter is smoothed (a column does not
 blink), a real rise shows at once, and when the sound stops a column falls in ~0.1–0.2 s with no false tail. The key
 (its columns in Key mode and its marks on a Target) falls slower, over Release, but no faster than 0.25 s and no
-slower than 0.5 s, so a short kick is easy to see. The mint cut zone is not smoothed: it shows at once at full depth
-and lets go in ~0.1 s, so the screen shows as much as is really cut.
+slower than 0.5 s, so a short kick is easy to see. The mint cut zone is the filter bank's real cut at each column's frequency (not before minus after from the
+FFT, whose short window smears the lows); it is not smoothed: it shows at once at full depth and lets go in ~0.1 s,
+so the screen shows as much as is really cut, and where.
 
 A **Target** shows not the key itself but what it does to the track:
 
@@ -130,7 +131,7 @@ A **Target** shows not the key itself but what it does to the track:
   key's colour) up to the level **before** the cut: the mint is exactly what the key is cutting right now;
 - **outside the band**: a muted dusty-rose column, the track **as it is**: you see what plays there, but the plugin
   does not touch it, and the eye stays on the bright Low…High band;
-- **key marks**: light-blue diamonds with a dash over every column, across the whole spectrum: the key's level in
+- **key marks**: a thin soft lilac cap over every column, across the whole spectrum: the key's level in
   that band. Together they read as the key's curve, so you see how it lines up with the cut;
 - **the ruler on top**: the Low/High edges of the band;
 - **the legend**: tapping an item hides that layer: Outside the band, Cut by the key, Key. A hidden item fades, gets
@@ -387,7 +388,8 @@ build: the catalog repackages it for Gen1 (armv7) and Gen2 (aarch64) itself.
 - One Key per Link. A second Key on the same Link shows **Link Busy** and does not send.
 - If the Key is deleted or bypassed, the Target stops ducking after ~0.25 s and shows **No Key**.
 - 12 bands of 5/6 octave: the key's shape is followed at that resolution; neighbouring bands overlap, so a pure tone
-  also cuts its neighbours a little.
+  also cuts its neighbours a little. Even at Key Follow 100 % a kick with no lows dips the bass's 63 Hz by a few dB
+  when the 112 Hz band is cut hard (the crossover slopes share that region); below 45 Hz it stays under ~2 dB.
 - The on-screen indicators are quantised: the band has 64 positions over 3 decades, the meters 25 steps, the spectrum
   32 bands × 32 steps.
 - The lowest spectrum bands (below ~200 Hz) are approximate: the short window (1024 points, for timing accuracy) gives

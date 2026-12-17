@@ -695,6 +695,7 @@ private:
                 float gr = bandCut_[b];
                 gr += (want > gr ? cAtt : cRel) * (want - gr);
                 bandCut_[b] = gr = flushDenormal(gr);
+                specCutMax_[b] = std::fmax(specCutMax_[b], gr);   // for the spectrum's cut zone
                 grMax = std::fmax(grMax, gr);
                 gStart[b] = bandGain_[b];
                 gStep[b] = (dbToGain(-gr) - gStart[b]) / (float)m;
@@ -1207,6 +1208,7 @@ private:
                 snapIn_[i] = ringIn_[(pos - N + i) & kSpecMask];
                 snapOut_[i] = ringOut_[(pos - N + i) & kSpecMask];
             }
+            for (int b = 0; b < kBands; ++b) { specCutSnap_[b] = specCutMax_[b]; specCutMax_[b] = 0.0f; }
             if (sourceMode) std::copy(snapIn_.begin(), snapIn_.end(), snapKey_.begin());   // a Source shows its own sound
             else if (key)
             {
@@ -1243,9 +1245,11 @@ private:
         {
             glide(showKey_[b], dbKey_[b], std::fmin(kSpecDropDb, keyDrop));
             glide(showIn_[b], dbIn_[b]);
-            // The cut is not smoothed like the levels: a hit's cut lasts a few updates, and smoothing it showed only
-            // a part of it. It shows at once, at full depth, and lets go at kSpecCutFallDb per update.
-            const float cut = std::fmax(0.0f, std::fmax(dbIn_[b], -70.0f) - std::fmax(dbOut_[b], -70.0f));
+            // The cut zone is the filter bank's real cut at this band's frequency (the deepest since the last update),
+            // not before minus after from the FFT: the short window smears the lows, so a cut at 60..150 Hz showed up
+            // at 20..50 Hz too. Not smoothed like the levels: it shows at once, at full depth, and lets go at
+            // kSpecCutFallDb per update.
+            const float cut = sourceMode ? 0.0f : modelCut(moo::SpectrumAnalyzer::bandCentre(b));
             showCut_[b] = cut >= showCut_[b] ? cut : std::fmax(cut, showCut_[b] - kSpecCutFallDb);
             showOut_[b] = showIn_[b] - showCut_[b];
         }
@@ -1280,6 +1284,21 @@ private:
                 publishStep(kSpecOut0 + b, hideOutside ? 0 : before);
             }
         }
+    }
+
+    // The cut (dB) the filter bank applies at hz: the bands' cuts, interpolated between band centres on a log scale.
+    float modelCut(float hz) const
+    {
+        const float lf = std::log(hz);
+        float prevL = 0.0f, prevC = 0.0f;
+        for (int b = 0; b < kBands; ++b)
+        {
+            const float c = std::log(std::sqrt(TargetBank::edge(b) * TargetBank::edge(b + 1)));
+            const float cut = weight_[b] > 0.0f ? specCutSnap_[b] : 0.0f;
+            if (lf <= c) return b == 0 ? cut : prevC + (cut - prevC) * (lf - prevL) / (c - prevL);
+            prevL = c; prevC = cut;
+        }
+        return prevC;
     }
 
     // Ballistics (see kSpecJitterDb). Starts from silence (-200 dB); the floor of the picture is -62 dB.
@@ -1346,6 +1365,7 @@ private:
     KeyBank::Buffers keyBands_[kBands] = {};
     float bandEnv_[kBands] = {}, bandGain_[kBands] = {}, weight_[kBands] = {};
     float bandCut_[kBands] = {};             // each band's cut in dB, after Attack / Release
+    float specCutMax_[kBands] = {}, specCutSnap_[kBands] = {};   // the deepest cut per band since the last spectrum
     float lowHz_ = -1.0f, highHz_ = -1.0f, coefLow_ = -1.0f, coefHigh_ = -1.0f;
     float seenLow_ = -1.0f, seenHigh_ = -1.0f;   // Low / High as last checked by holdBandOrder()
     float outGain_ = 1.0f;
