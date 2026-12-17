@@ -27,7 +27,7 @@ CARVE: the live spectrum across the top; under it two rows, each one Q-Link grou
   spec_out.png       64 frames: a band's bar after the cut; 0-31 grey, 32-63 lit inside Low..High
   spec_in.png        32 frames: inside the band, a translucent mint column up to the level before the cut (the cut zone)
   spec_key.png       32 frames: a band's key bar, teal to mint (Source mode)
-  spec_keymark.png   32 frames: Target, the key's level in a band (a thin soft lilac cap over the bars)
+  spec_keymark.png   32 frames: Target, the key's level in a band (a glowing violet cap over the bars)
   legend_main/outside/cut/key.png   Target legend, one picture per item; the toggles 2 frames: shown / hidden
   The spec_* strips are shared by all 32 band columns, each column following its own parameter ("Out n" ...).
 Each strip is kept under ~12 MB decoded (w x h x 4 x frames), the SDK's limit for MPC memory.
@@ -506,15 +506,17 @@ def key_strip_bands(path):
     A.film_strip(frames, path)
 
 
-KEYMARK = "ffe2c6ff"                        # Target: the key's level on the bars, soft lilac (not the mint of the cut)
+KEYMARK = "ffc07aff"                        # Target: the key's level on the bars, bright violet (not the pink of the
+                                            # bars, not the mint of the cut)
 
 
 def _key_mark(c, cx, y, w, alpha=255):
-    """A thin lilac cap across the column, like a peak mark: the caps of neighbouring bands read as the key's curve."""
-    dark = A.with_alpha("ff050407", alpha * 150 // 255)      # a thin dark edge: readable over the warm bars too
-    x0, x1 = cx - w / 2 + 3, cx + w / 2 - 3
-    c.line([(x0, y), (x1, y)], dark, 5.0)
-    c.line([(x0, y), (x1, y)], A.with_alpha(KEYMARK, alpha), 3.0)
+    """A glowing violet cap across the column: the caps of neighbouring bands read as the key's curve."""
+    dark = A.with_alpha("ff050407", alpha * 160 // 255)      # a thin dark edge: readable over the warm bars too
+    col = A.with_alpha(KEYMARK, alpha)
+    x0, x1 = cx - w / 2 + 1, cx + w / 2 - 1
+    c.line([(x0, y), (x1, y)], dark, 6.0)
+    c.line([(x0, y), (x1, y)], col, 4.0, glow=6.0 if alpha > 200 else 0.0)
 
 
 def key_mark_strip(path):

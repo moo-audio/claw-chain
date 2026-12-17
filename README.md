@@ -131,7 +131,7 @@ A **Target** shows not the key itself but what it does to the track:
   key's colour) up to the level **before** the cut: the mint is exactly what the key is cutting right now;
 - **outside the band**: a muted dusty-rose column, the track **as it is**: you see what plays there, but the plugin
   does not touch it, and the eye stays on the bright Low…High band;
-- **key marks**: a thin soft lilac cap over every column, across the whole spectrum: the key's level in
+- **key marks**: a glowing violet cap over every column, across the whole spectrum: the key's level in
   that band. Together they read as the key's curve, so you see how it lines up with the cut;
 - **the ruler on top**: the Low/High edges of the band;
 - **the legend**: tapping an item hides that layer: Outside the band, Cut by the key, Key. A hidden item fades, gets
