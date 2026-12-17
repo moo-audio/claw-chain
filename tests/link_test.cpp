@@ -609,6 +609,16 @@ int main(int argc, char** argv)
             runFx(1, 0.0f, true, on1, off, glow, peak, false, nullptr, nullptr, 1.0f);
             check(on1 > on0 + 3.0, "FX Drive: Width 100% works on more than Width 0% (dB)", on1, on0);
         }
+        // f2) Width is continuous: the effect's level grows step by step in small moves, never one band's jump at once.
+        //     11 settings 0..100%: every step adds something, and no step is more than 45% of the whole range.
+        {
+            double lv[11], off, glow, peak;
+            for (int k = 0; k <= 10; ++k) runFx(1, 0.0f, true, lv[k], off, glow, peak, false, nullptr, nullptr, k / 10.0f);
+            double maxStep = 0, minStep = 1e9;
+            for (int k = 1; k <= 10; ++k) { maxStep = std::max(maxStep, lv[k] - lv[k - 1]); minStep = std::min(minStep, lv[k] - lv[k - 1]); }
+            const double whole = lv[10] - lv[0];
+            check(minStep > 0.0 && maxStep < 0.45 * whole, "FX Drive: Width moves smoothly (largest / whole step, dB)", maxStep, whole);
+        }
         // i) programs: Kick vs Bass is Amount 70 with no effect; Ring Pump brings its Ring setting; going back to
         //    Kick vs Bass switches the effect off again; Mode and Link stay; parameter 2 is cleared after each
         {

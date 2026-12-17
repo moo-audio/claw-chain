@@ -484,7 +484,7 @@ public:
                     default: return num("%.0f %%", (double)plain);
                 }
             }
-            case kFxWidth:   // the range the effect works on, from the same bands as the sound (it steps with them)
+            case kFxWidth:   // the range the effect works on, from the same bands as the sound
             {
                 const int edge = getInt(kFxEdge);
                 if (getInt(kFx) == kFxBloom || edge == kEdgeZone) return num("%.0f %%", (double)plain);
@@ -499,10 +499,18 @@ public:
                     w[b] = mpc::clamp((std::fmin(e1, l1) - std::fmax(e0, l0)) / (e1 - e0), 0.0f, 1.0f);
                 }
                 int b0[2], b1[2];
-                const int groups = edgeBands(w, edge, plain * 0.01f, false, b0, b1);
+                float bw[kBands];
+                const int groups = edgeBands(w, edge, plain * 0.01f, false, b0, b1, bw);
                 if (groups == 0) return num("%.0f %%", (double)plain);
-                auto from = [&](int b) { return std::fmax(TargetBank::edge(b), lo); };
-                auto to   = [&](int b) { return std::fmin(TargetBank::edge(b + 1), hi); };
+                // a band taking part only partly counts by its share (on a log scale), from the group's inner side
+                auto from = [&](int b) {
+                    const float e0 = std::fmax(TargetBank::edge(b), lo), e1 = std::fmin(TargetBank::edge(b + 1), hi);
+                    return e1 * std::pow(e0 / e1, bw[b]);
+                };
+                auto to = [&](int b) {
+                    const float e0 = std::fmax(TargetBank::edge(b), lo), e1 = std::fmin(TargetBank::edge(b + 1), hi);
+                    return e0 * std::pow(e1 / e0, bw[b]);
+                };
                 if (groups == 2)
                 {
                     std::snprintf(buf, sizeof(buf), "%.1f + %.1f oct", (double)std::log2(to(b1[0]) / from(b0[0])),
@@ -782,6 +790,7 @@ private:
         int type = kFxOff;
         int groups = 0;
         int b0[2] = {}, b1[2] = {};   // band range of each group
+        float bw[moo::BandBank<2>::kBands] = {};   // each band's share in it (the band where Width's reach ends: a part)
         float hz[2] = {};             // its edge frequency (Ring carrier; Bloom's high-pass is hz[0])
         float drive = 0.0f, mix = 0.0f;
         int tail = 0;                 // samples
@@ -844,18 +853,34 @@ private:
 
     // Which bands the effect works on (FX setup and Width's text use the same rule): Bloom and Zone all of
     // Low..High; Top the High edge; Both each edge. An edge is one band (two if the outer one is less than half
-    // inside), plus Width's share of the rest (Both: each up to the middle). Returns the number of groups (0: none).
-    static int edgeBands(const float* weight, int edge, float width, bool bloom, int b0[2], int b1[2])
+    // inside), plus Width's share of the rest (Both: each up to the middle). Width is continuous: the band where its
+    // reach ends takes part by the fraction reached (bw, 0..1; 1 for every other band in a group), so the effect grows
+    // smoothly into the range instead of in whole-band steps. Returns the number of groups (0: none).
+    static int edgeBands(const float* weight, int edge, float width, bool bloom, int b0[2], int b1[2], float* bw)
     {
+        for (int b = 0; b < kBands; ++b) bw[b] = 1.0f;
         int lo = -1, hi = -1;
         for (int b = 0; b < kBands; ++b) if (weight[b] > 0.0f) { if (lo < 0) lo = b; hi = b; }
         if (lo < 0) return 0;
         const int span = hi - lo + 1;
-        const int reach = std::max(0, (int)std::lround(width * (float)((edge == kEdgeBoth ? span / 2 : span) - 1)));
-        auto lowEdge  = [&](int& a, int& z) { a = lo; z = std::min(hi, lo + ((weight[lo] < 0.5f && lo < hi) ? 1 : 0) + reach); };
-        auto highEdge = [&](int& a, int& z) { z = hi; a = std::max(lo, hi - ((weight[hi] < 0.5f && hi > lo) ? 1 : 0) - reach); };
+        const float r = std::max(0.0f, width * (float)((edge == kEdgeBoth ? span / 2 : span) - 1));
+        const int reach = (int)std::floor(r);
+        const float frac = r - (float)reach;
+        auto lowEdge = [&](int& a, int& z) {
+            a = lo; z = std::min(hi, lo + ((weight[lo] < 0.5f && lo < hi) ? 1 : 0) + reach);
+            if (frac > 1e-4f && z < hi) bw[++z] = frac;
+        };
+        auto highEdge = [&](int& a, int& z) {
+            z = hi; a = std::max(lo, hi - ((weight[hi] < 0.5f && hi > lo) ? 1 : 0) - reach);
+            if (frac > 1e-4f && a > lo) bw[--a] = frac;
+        };
         if (edge == kEdgeZone || bloom) { b0[0] = lo; b1[0] = hi; return 1; }
-        if (edge == kEdgeBoth && hi - lo >= 2) { lowEdge(b0[0], b1[0]); highEdge(b0[1], b1[1]); return 2; }
+        if (edge == kEdgeBoth && hi - lo >= 2)
+        {
+            lowEdge(b0[0], b1[0]); highEdge(b0[1], b1[1]);
+            if (b1[0] >= b0[1]) { b1[0] = b0[1] - 1; bw[b0[1]] = 1.0f; }   // the two edges meet in the middle
+            return 2;
+        }
         highEdge(b0[0], b1[0]);
         return 1;
     }
@@ -871,7 +896,7 @@ private:
         // taken octaves up from the edge (still in tune with it) until it is at least 150 Hz
         float loHz = lowHz_;
         if (f.type == kFxRing) while (loHz < kRingMinHz) loHz *= 2.0f;
-        f.groups = edgeBands(weight_, getInt(kFxEdge), fxKnob(kFxWidth, kLfoWidth), f.type == kFxBloom, f.b0, f.b1);
+        f.groups = edgeBands(weight_, getInt(kFxEdge), fxKnob(kFxWidth, kLfoWidth), f.type == kFxBloom, f.b0, f.b1, f.bw);
         if (f.groups == 0) { f.type = kFxOff; return f; }
         f.hz[0] = f.groups == 2 ? loHz : hiHz;
         f.hz[1] = hiHz;
@@ -899,7 +924,7 @@ private:
         {
             // how much: the group's deepest cut right now (or, Release Swell, how much it has let go)
             float cut = 0.0f;
-            for (int b = f.b0[g]; b <= f.b1[g]; ++b) cut = std::fmax(cut, bandCut_[b]);
+            for (int b = f.b0[g]; b <= f.b1[g]; ++b) cut = std::fmax(cut, f.bw[b] * bandCut_[b]);
             float c = mpc::clamp(cut / kFxFullCutDb, 0.0f, 1.0f);
             // the recent peak of the cut follows it up at once and falls with a 250 ms time constant
             fxPeak_[g] = std::fmax(c, fxPeak_[g] * std::exp(-(float)m / (0.25f * sr)));
@@ -917,6 +942,13 @@ private:
             if (amt > 0.01f) fxActiveNow_ = true;
 
             // the source: Bloom the ducked range as it comes in; the others the edge as it is played (after the cut)
+            // each band's share glides over the chunk (Width and its LFO move it without clicks)
+            float bwS[kBands], bwD[kBands];
+            for (int b = f.b0[g]; b <= f.b1[g]; ++b)
+            {
+                bwS[b] = fxBw_[b] < 0.0f ? f.bw[b] : fxBw_[b];
+                bwD[b] = (f.bw[b] - bwS[b]) / (float)m;
+            }
             float src[2][32];
             for (int ch = 0; ch < 2; ++ch)
                 for (int i = 0; i < m; ++i)
@@ -925,7 +957,8 @@ private:
                     if (f.type == kFxBloom)
                         for (int b = f.b0[g]; b <= f.b1[g]; ++b) v += weight_[b] * bands_[b][ch][i];
                     else
-                        for (int b = f.b0[g]; b <= f.b1[g]; ++b) v += (gStart[b] + gStep[b] * (float)(i + 1)) * bands_[b][ch][i];
+                        for (int b = f.b0[g]; b <= f.b1[g]; ++b)
+                            v += (bwS[b] + bwD[b] * (float)(i + 1)) * (gStart[b] + gStep[b] * (float)(i + 1)) * bands_[b][ch][i];
                     src[ch][i] = v;
                 }
             float env = fxEnv_[g];
@@ -987,6 +1020,8 @@ private:
             fxEnv_[g] = flushDenormal(env);
             fxPhase_[g] = ph;
         }
+        for (int b = 0; b < kBands; ++b) fxBw_[b] = -1.0f;           // a band out of the groups starts afresh
+        for (int g = 0; g < f.groups; ++g) for (int b = f.b0[g]; b <= f.b1[g]; ++b) fxBw_[b] = f.bw[b];
     }
 
     // The FX page sketch: which icon (FX) goes where (Edge, Width, and Low / High as set), how bright (Mix), and how
@@ -1365,6 +1400,7 @@ private:
     KeyBank::Buffers keyBands_[kBands] = {};
     float bandEnv_[kBands] = {}, bandGain_[kBands] = {}, weight_[kBands] = {};
     float bandCut_[kBands] = {};             // each band's cut in dB, after Attack / Release
+    float fxBw_[TargetBank::kBands] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };   // FX: each band's last share (-1: none)
     float specCutMax_[kBands] = {}, specCutSnap_[kBands] = {};   // the deepest cut per band since the last spectrum
     float lowHz_ = -1.0f, highHz_ = -1.0f, coefLow_ = -1.0f, coefHigh_ = -1.0f;
     float seenLow_ = -1.0f, seenHigh_ = -1.0f;   // Low / High as last checked by holdBandOrder()

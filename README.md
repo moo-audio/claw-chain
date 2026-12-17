@@ -187,8 +187,8 @@ only.
 - **Edge**: where it sounds: **Top**, the top edge (at High); **Both**, both edges; **Zone**, all of Low…High. Bloom
   always takes all of Low…High. **Width**: the edge's width: 0 % one band (5/6 octave) at the edge, 100 % the whole
   range from the edge (with Both, each edge up to the middle). The knob shows the width plainly: with Top a range in
-  hertz ("356–630 Hz"), with Both the widths of the low and high edges in octaves ("1.7 + 0.8 oct"). The effect takes
-  whole bands, so the value moves in steps, exactly when the sound changes. Knobs show only when they change
+  hertz ("356–630 Hz"), with Both the widths of the low and high edges in octaves ("1.7 + 0.8 oct"). Width is
+  continuous: the band where its reach ends takes part by the fraction reached, so the effect grows smoothly. Knobs show only when they change
   something: Bloom hides Edge and Width, Edge = Zone hides Width.
 - **LFO**: the bottom row (LFO Target, Shape, Rate, Depth) moves **Character**, **Width** or **Mix** around the knob's
   value (±50 % of the scale at Depth 100 %). **Shape**: Sine, Triangle, Saw Up, Saw Down, Square, S&H. **Rate**: one
