@@ -1197,7 +1197,7 @@
           }
         },
         {
-          "param": "Amount",
+          "param": "Key Follow",
           "widget": "knob",
           "visibleWhen": {
             "param": "Mode",

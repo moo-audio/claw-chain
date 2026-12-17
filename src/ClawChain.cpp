@@ -21,15 +21,16 @@
 //   key (from the link) -> 12-band filter bank -> one envelope per band (Attack/Release)
 //                       -> per band: depth from Amount (20% ~4 dB .. 50% ~12 dB .. 100% gone)
 //                          x how far the key is over Threshold (full 18 dB above it)
-//                          x shape (1 where the key is loudest, at least 0.7 elsewhere in Low..High)
+//                          x shape (1 where the key is loudest, falling elsewhere in Low..High; Key Follow sets how far)
 //                          x how much of the band lies inside Low..High        = that band's cut
 //
 //   own input -> 12-band Linkwitz-Riley filter bank (phase compensated) -> band b x its gain -> sum -> Output
 //
-// The whole Low..High range is cut, deepest where the key's spectrum is loudest
-// and at least 70% of that everywhere else in the range. A low kick cuts the
-// lows of the bass and leaves its highs alone even when Low..High covers
-// everything, because a kick has no highs. The bank sums back flat, so
+// The cut is deepest where the key's spectrum is loudest. Key Follow sets what the
+// rest of Low..High gets: at 100% only the bands the key plays are cut (a kick
+// with its lows filtered off leaves the bass's lows alone), at 0% the whole
+// range is cut alike, like a plain ducker; in between, every band gets at least
+// (100% - Key Follow) of the deepest cut. The bank sums back flat, so
 // with no cut the Target is transparent (only a gentle phase shift); outside
 // Low..High nothing is ever cut.
 
@@ -104,8 +105,8 @@ enum ParamIndex
     kFx,           // Off / Drive / Bloom / Ring / Crush
     kFxEdge,       // Top (the upper edge, at High; was Inner) / Both / Zone (the whole Low..High)
     kFxDrive,      // %, the effect's character: how hard (Drive), how many overtones (Bloom), how high (Ring), how coarse (Crush)
-    kFxFollow,     // unused (was Follow: 0% played the effect with no key at all). The effect now only ever plays
-                   // while the key cuts, and Tail (kFxTail) can hold it after. Kept: projects store parameters by index
+    kKeyFollow,        // %, how closely the cut follows the key's spectrum: 100 only where the key plays, 0 the whole
+                   // Low..High alike (was Follow, then unused; its slot reused, the parameter count is unchanged)
     kFxMix,        // %, how much of it you hear (Drive / Crush / Ring: dry/wet of the edge; Bloom: overtone level)
     kFxGlow,       // meter: 0..31, how strong the effect is right now (read-only)
     kFxTiming,     // Hit (the effect swells with the cut) / Release (it swells as the cut lets go: "Release Swell")
@@ -166,7 +167,6 @@ constexpr int   kFxBright = 6;             // icon brightness steps (Mix)
 constexpr int   kFxShakeSizes = 4;         // icon shake sizes (the effect's strength); each to the right and left
 constexpr int   kFxShakes = 1 + 2 * kFxShakeSizes;
 constexpr int   kFxIconFrames = 1 + 4 * kFxBright * kFxShakes;   // none, then 4 effects x brightness x shake
-constexpr float kShapeFloor  = 0.7f;     // every band inside Low..High gets at least 70% of the cut (more as Amount rises)
 constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 constexpr double kCatIdleSeconds = 4.0;
@@ -284,7 +284,7 @@ public:
         addParam(choiceParam("fx",      "FX",     {"Off", "Drive", "Bloom", "Ring", "Crush"}, kFxOff));
         addParam(choiceParam("fxedge",  "Edge",   {"Top", "Both", "Zone"}, kEdgeTop));
         addParam(floatParam("fxdrive",  "Character",  0.0f, 100.0f, 50.0f, "", 0));
-        addParam(floatParam("fxfollow", "Unused 2", 0.0f, 100.0f, 100.0f, "", 0));   // was Follow
+        addParam(floatParam("keyfollow", "Key Follow", 0.0f, 100.0f, 50.0f, "", 0));      // slot of the old Follow
         addParam(floatParam("fxmix",    "Mix",    0.0f, 100.0f, 50.0f, "", 0));
         addParam(intParam("fxglow",     "FX Glow", 0, kFxGlowSteps - 1, 0));
         addParam(choiceParam("fxtime",  "Timing", {"Hit", "Release"}, kTimingHit));
@@ -416,7 +416,7 @@ public:
         {
             notifyKnobsPending_ = false;
             for (int i = 0; i <= kMeters; ++i) notifyHostParameterChanged(i);   // the user-facing parameters
-            for (int i = kFx; i <= kFxMix; ++i) if (i != kFxFollow) notifyHostParameterChanged(i);
+            for (int i = kFx; i <= kFxMix; ++i) notifyHostParameterChanged(i);   // FX, Edge, Character, Key Follow, Mix
             notifyHostParameterChanged(kFxTiming);
             notifyHostParameterChanged(kFxWidth);
             notifyHostParameterChanged(kFxTail);
@@ -453,7 +453,7 @@ public:
                 if (index == kKeyLevel && plain <= kMeterFloorDb + 0.05f) { out = "-inf dB"; return true; }
                 return num(std::fabs(plain) < 0.05f ? "0.0 dB" : "%.1f dB", (double)plain);
             case kReduction: return num(plain < 0.05f ? "0.0 dB" : "-%.1f dB", (double)plain);
-            case kAmount: case kFxFollow: case kFxMix: case kLfoDepth: return num("%.0f %%", (double)plain);
+            case kAmount: case kKeyFollow: case kFxMix: case kLfoDepth: return num("%.0f %%", (double)plain);
             case kFxDrive:   // "Character": what it does in the chosen effect (the same numbers as edgeFx uses)
             {
                 const float D = plain * 0.01f;
@@ -642,9 +642,9 @@ private:
             // One envelope per band (Attack / Release). The cut:
             //   depth  = how far the key (all its bands inside Low..High together) is over Threshold, 0 at the
             //            threshold, 1 from kDepthSpanDb above it;
-            //   shape  = 1 in the key's loudest band, falling towards kShapeFloor (70%) for bands where the key is
-            //            2 x kShapeHalfDb or more below that: the whole Low..High range makes room, most where the
-            //            key sounds;
+            //   shape  = 1 in the key's loudest band, falling to the floor (1 - Key Follow) for bands where the key is
+            //            2 x kShapeHalfDb or more below that: Key Follow 100% cuts only where the key sounds, 0% the
+            //            whole Low..High alike;
             //   cut    = amountToCutDb(Amount) x depth x shape x how much of the band lies inside Low..High.
             float gStart[kBands], gStep[kBands], bandDb[kBands];
             float keyPow = 0.0f, loudest = -120.0f;
@@ -670,14 +670,14 @@ private:
             const float cRel = 1.0f - std::exp(-(float)m / (0.001f * get(kRelease) * (float)sampleRate_));
             const float keyDb = 10.0f * std::log10(keyPow + 1e-12f);
             const float depth = mpc::clamp((keyDb - thresh) / kDepthSpanDb, 0.0f, 1.0f);
+            const float shapeFloor = 1.0f - 0.01f * mpc::clamp(get(kKeyFollow), 0.0f, 100.0f);
             for (int b = 0; b < kBands; ++b)
             {
                 const float w = weight_[b];
                 if (w <= 0.0f) { bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; gStart[b] = 1.0f; gStep[b] = 0.0f; continue; }
-                // Spectral shape, but never below kShapeFloor: the whole Low..High range makes room (a bass is loud
-                // in its harmonics, above the kick), deepest where the key sounds.
-                // The floor rises with Amount: at 100% the whole range is cut alike, all the way to Max Cut.
-                const float floor = kShapeFloor + (1.0f - kShapeFloor) * amount * amount;
+                // Spectral shape, never below the floor Key Follow leaves: 0% the whole range alike, 100% only where
+                // the key sounds.
+                const float floor = shapeFloor;
                 const float shape = floor + (1.0f - floor) *
                                     mpc::clamp(1.0f + (bandDb[b] - loudest) / (2.0f * kShapeHalfDb), 0.0f, 1.0f);
                 const float want = w * maxCut * depth * shape;

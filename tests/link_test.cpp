@@ -38,7 +38,7 @@ static VstIntPtr host(AEffect*, VstInt32 op, VstInt32, VstIntPtr, void*, float)
 
 typedef AEffect* (*EntryProc)(audioMasterCallback);
 
-enum { kAmount = 1, kThreshold = 3, kLow = 4, kHigh = 5, kAttack = 6, kRelease = 7, kMode = 9, kLink = 10, kOutput = 0 };
+enum { kAmount = 1, kThreshold = 3, kLow = 4, kHigh = 5, kAttack = 6, kRelease = 7, kMode = 9, kLink = 10, kOutput = 0, kKeyFollow = 115 };
 static const double kSr = 44100.0, kPi = 3.14159265358979;
 static const int kBlock = 128;
 
@@ -296,12 +296,13 @@ int main(int argc, char** argv)
 
     // 3b. spectral emphasis: the band is the whole range (20 Hz..20 kHz), so all of it makes room, but most where the
     //     key sounds: a 50 Hz key cuts a 60 Hz target deeper than a 3 kHz one, and a 3 kHz key the other way round;
-    //     the far one still gets at least 60% of the near one (shape floor 70%, rising with Amount). At Amount 60%.
+    //     the far one still gets at least 60% of the near one at Key Follow 30% (floor 70%). At Amount 60%.
     tgt.e->setParameter(tgt.e, kLow, 0.0f);
     tgt.e->setParameter(tgt.e, kHigh, 1.0f);
     {
         const float amountWas = tgt.e->getParameter(tgt.e, kAmount);
-        tgt.e->setParameter(tgt.e, kAmount, 0.6f);   // the emphasis is for Amounts below 100% (at 100% all alike)
+        tgt.e->setParameter(tgt.e, kAmount, 0.6f);
+        tgt.e->setParameter(tgt.e, kKeyFollow, 0.3f);
         auto cut = [&](double targetHz, double keyHz) {
             const Result rr = runPair(src, tgt, targetHz, false, 3.0, keyHz);
             return db(0.5 / std::sqrt(2.0)) - db(rr.rmsKeyOn);
@@ -312,6 +313,15 @@ int main(int argc, char** argv)
               "spectral: 50 Hz key cuts 60 Hz deepest, 3 kHz less (dB)", lowNear, lowFar);
         check(highNear > 6.0 && highFar < highNear - 1.0 && highFar > 0.6 * highNear,
               "spectral: 3 kHz key cuts 3 kHz deepest, 60 Hz less (dB)", highNear, highFar);
+        // Key Follow 100%: only where the key plays. A 3 kHz key (a kick with its lows filtered off) leaves 60 Hz alone.
+        tgt.e->setParameter(tgt.e, kKeyFollow, 1.0f);
+        const double fNear = cut(3000.0, 3000.0), fFar = cut(60.0, 3000.0);
+        check(fNear > 6.0 && fFar < 1.5, "Key Follow 100%: 3 kHz key cuts 3 kHz, leaves 60 Hz (dB)", fNear, fFar);
+        // Key Follow 0%: the whole range alike, like a plain ducker.
+        tgt.e->setParameter(tgt.e, kKeyFollow, 0.0f);
+        const double eNear = cut(3000.0, 3000.0), eFar = cut(60.0, 3000.0);
+        check(eNear > 6.0 && std::fabs(eNear - eFar) < 1.5, "Key Follow 0%: 3 kHz key cuts 3 kHz and 60 Hz alike (dB)", eNear, eFar);
+        tgt.e->setParameter(tgt.e, kKeyFollow, 0.5f);
         tgt.e->setParameter(tgt.e, kAmount, amountWas);
     }
     tgt.e->setParameter(tgt.e, kLow, logNorm(30.0f, 20.0f, 20000.0f));

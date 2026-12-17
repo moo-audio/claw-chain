@@ -19,7 +19,7 @@ MAIN: the Setup column, and a monitor over the other three columns.
   cat_punch.png      32 frames: the cat punches the speaker with the cut (Target)       (follows Cat)
   source_cover.png   static, Source mode: covers the monitor with the Source view (the big cat, KEY meter, a note)
   cat_groove.png     16 frames: the big cat nods, the speaker pumps with the key (Source) (follows Cat)
-CARVE: the live spectrum across the top; under it two rows, each one Q-Link group: Band (Low, High, Amount)
+CARVE: the live spectrum across the top; under it two rows, each one Q-Link group: Band (Low, High, Key Follow)
   and Envelope (Threshold, Attack, Release).
   page_carve.png     background: panels, grid, frequency labels
   ruler_low/high.png 48 frames: the band edges on a ruler above the analyzer          (follow Low / High)
@@ -293,7 +293,7 @@ def source_cover(path):
 
 # ---- CARVE page --------------------------------------------------------------------------------------------------
 # Q-Link groups are rows: the spectrum fills the top three rows (no controls there), row 4 is the Band group
-# (Low, High, Amount). Threshold, Attack and Release are on MAIN.
+# (Low, High, Key Follow). Threshold, Attack and Release are on MAIN.
 SPEC = (13, 35, 1254, 420)                  # the live spectrum display, full width over rows 1-3
 GX, GY, GW, GH = 78, 78, 1169, 340          # bar area; the dB scale left of it
 RX, RY, RW, RH = GX, 46, GW, 24             # ruler with the Low / High band edges, over the bars
@@ -328,7 +328,7 @@ def _band_panel(c):
 
 
 def spectrum_page(path):
-    """CARVE: the live spectrum across the top; under it the Band row (Low, High, Amount) and the
+    """CARVE: the live spectrum across the top; under it the Band row (Low, High, Key Follow) and the
     Envelope row (Threshold, Attack, Release). Each row is one Q-Link group."""
     c = A.Canvas(A.PAGE_W, A.PAGE_H)
     _bg(c)
@@ -367,7 +367,7 @@ def carve_cover(path):
     x = A.SLOT_X[0]
     c.text("KEY", x, 505, 22, PINK, "SemiBold")
     c.text("The spectrum shows this track's sound, as sent to its Link.", x, 541, 22, INK)
-    c.text("Low, High, Amount and the envelope are set on each Target.", x, 575, 20, MUTED)
+    c.text("Low, High, Amount, Key Follow and the envelope are set on each Target.", x, 575, 20, MUTED)
     c.image().crop((0, COVER_Y, A.PAGE_W, A.PAGE_H)).save(path, optimize=True)
 
 
