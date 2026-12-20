@@ -163,7 +163,6 @@ static float amountToCutDb(float amount)
     return g <= 1e-4f ? kFullCutDb : std::fmin(kFullCutDb, -40.0f * std::log10(g));
 }
 constexpr float kFxFullCutDb = 12.0f;    // Edge FX: a cut this deep (or deeper) drives the effect fully
-constexpr float kFxMidHz     = 632.0f;   // the middle of the spectrum (log): the "inner" edge is the one nearer to it
 constexpr int   kFxGlowSteps = 32;
 constexpr int   kFxIconPos = 24;           // icon positions across the FX page sketch (= the kFxIcon params)
 constexpr int   kFxBright = 6;             // icon brightness steps (Mix)
@@ -173,6 +172,12 @@ constexpr int   kFxIconFrames = 1 + 4 * kFxBright * kFxShakes;   // none, then 4
 constexpr float kShapeHalfDb = 9.0f;     // a band this far below the key's loudest band gets half the cut
 constexpr double kMeterRate = 25.0;       // screen updates per second (meters and spectrum)
 constexpr double kCatIdleSeconds = 4.0;
+// Declicking: how fast things that would otherwise jump are faded.
+constexpr float kLevelGlideSec = 0.010f;  // Level (one-pole)
+constexpr float kModeFadeSec   = 0.005f;  // a Mode switch: the old path fades out this long, the new one fades in
+constexpr float kListenFadeSec = 0.010f;  // Listen Full track <-> Band only crossfade
+constexpr float kFxSwitchSec   = 0.010f;  // Edge FX: a change of effect fades the old one out, the new one in
+constexpr float kHoldCutDb     = 0.01f;   // a band moved out of Low..High is computed until its cut is below this
 
 // The Edge FX settings the built-in programs use (each program names one in programExtra_, see kMaxCut): FX, Edge, Drive, Tail (ms), Mix,
 // Timing, Width, LFO target, shape, rate (index into kLfoRates), depth. Number 1 = no effect, every FX knob at its
@@ -372,6 +377,9 @@ public:
         bank_.prepare(sampleRate, true);      // the target (L+R): bands must add up flat
         keyBank_.prepare(sampleRate, false);  // the key: only band levels are needed
         meterInterval_ = (int)(sampleRate / kMeterRate);
+        outCoef_ = 1.0f - std::exp(-1.0f / (kLevelGlideSec * (float)sampleRate));
+        clearAudioState();
+        outGain_ = dbToGain(get(kOutput));
         analyzer_.prepare(sampleRate);
         ringIn_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
         ringOut_.assign(moo::SpectrumAnalyzer::kN, 0.0f);
@@ -399,15 +407,10 @@ public:
             set(kLfoTarget, (float)f.lfo); set(kLfoShape, (float)f.shape); set(kLfoRate, (float)f.rate); set(kLfoDepth, f.depth);
             set(kMaxCut, 0.0f);
         }
-        bank_.reset();
-        keyBank_.reset();
-        for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; }
-        fxReset();
-        quietSamples_ = 0; asleep_ = false;
-        outGain_ = dbToGain(get(kOutput));
-        lastSeenPos_ = 0xFFFFFFFFu;
-        staleSamples_ = 1 << 30;
-        busySamples_ = 0;
+        // The audio state (filters, envelopes, band gains, Edge FX, Level) is NOT cleared here: the SDK also calls
+        // reset() after a program change or state load while the track plays, and clearing the filters under a
+        // sounding signal clicks. A new program's values reach the sound through the usual smoothing (Attack /
+        // Release, the Level glide, the FX crossfade). prepare() starts from a clean state.
         meterCount_ = 0; meterKeyPeak_ = 0.0f; meterGrMax_ = 0.0f;
         std::fill(ringIn_.begin(), ringIn_.end(), 0.0f);
         std::fill(ringOut_.begin(), ringOut_.end(), 0.0f);
@@ -436,20 +439,23 @@ public:
         }
         holdBandOrder();
 
+        // Mode switch: the running path (runMode_) fades out (kModeFadeSec), then the new one starts from a clean
+        // state and fades in, so the jump between the dry Key path and the filtered Target path does not click.
         const int mode = getInt(kMode);
         const int link = mpc::clamp(getInt(kLink), 0, kNumLinks - 1);
-        if (mode != lastMode_ || link != lastLink_) { releaseLink(); lastMode_ = mode; lastLink_ = link; staleSamples_ = 1 << 30; }
+        if (runMode_ < 0) runMode_ = mode;
+        if (mode != runMode_ && modeGain_ <= 0.0f) { runMode_ = mode; clearAudioState(); }
+        if (runMode_ != lastMode_ || link != lastLink_) { releaseLink(); lastMode_ = runMode_; lastLink_ = link; staleSamples_ = 1 << 30; }
 
-        const float outTarget = dbToGain(get(kOutput));
-        const float outStep = (outTarget - outGain_) / (float)(n > 0 ? n : 1);
+        outTarget_ = dbToGain(get(kOutput));
 
-        if (mode == kModeKey)
+        if (runMode_ == kModeKey) processSource(g_links[link], inL, inR, outL, outR, n);
+        else
         {
-            processSource(g_links[link], inL, inR, outL, outR, n, outStep);
-            return;
+            transport_ = ctx.transport;        // for the LFO's tempo rates
+            processTarget(g_links[link], inL, inR, outL, outR, n);
         }
-        transport_ = ctx.transport;            // for the LFO's tempo rates
-        processTarget(g_links[link], inL, inR, outL, outR, n, outStep);
+        modeFade(outL, outR, n, mode == runMode_ ? 1.0f : 0.0f);
     }
 
     // The text the MPC shows for a value. The MPC's knob labels show this text only (not the parameter's unit), so
@@ -539,8 +545,37 @@ public:
     }
 
 private:
+    // Level: a one-pole glide (kLevelGlideSec) towards outTarget_, per sample.
+    float nextOutGain() { return outGain_ += outCoef_ * (outTarget_ - outGain_); }
+
+    // The Mode switch fade: the output times modeGain_, ramped linearly towards target.
+    void modeFade(float* outL, float* outR, int n, float target)
+    {
+        if (modeGain_ == target && target == 1.0f) return;
+        const float step = 1.0f / (kModeFadeSec * (float)sampleRate_);
+        for (int i = 0; i < n; ++i)
+        {
+            modeGain_ = target > modeGain_ ? std::fmin(target, modeGain_ + step) : std::fmax(target, modeGain_ - step);
+            outL[i] *= modeGain_;
+            if (outR != outL) outR[i] *= modeGain_;
+        }
+    }
+
+    // A clean start: filters, envelopes, band gains, Edge FX, Listen and Sleep (prepare() and a Mode switch, while
+    // the output is faded out). Not from reset(): see there.
+    void clearAudioState()
+    {
+        bank_.reset();
+        keyBank_.reset();
+        keyIdle_ = false;
+        for (int b = 0; b < kBands; ++b) { bandEnv_[b] = 0.0f; bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; soloW_[b] = -1.0f; }
+        fxReset();
+        listenMix_ = getInt(kListen) == kListenBand ? 1.0f : 0.0f;
+        quietSamples_ = 0; asleep_ = false;
+    }
+
     // ---------------------------------------------------------------- Source
-    void processSource(Link& L, const float* inL, const float* inR, float* outL, float* outR, int n, float outStep)
+    void processSource(Link& L, const float* inL, const float* inR, float* outL, float* outR, int n)
     {
         // Claim the link if it is free, or if its owner has stopped writing for ~0.5 s.
         const void* owner = L.owner.load(std::memory_order_acquire);
@@ -561,7 +596,7 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const float l = inL[i], r = inR[i];
-            outGain_ += outStep;   // kept ramping, so switching to Target starts from the right Level
+            nextOutGain();         // kept gliding, so switching to Target starts from the right Level
             const float m = 0.5f * (l + r);
             if (own) L.ring[(w + (uint32_t)i) & kRingMask] = m;
             ringIn_[(ringPos_ + (uint32_t)i) & kSpecMask] = m;
@@ -576,7 +611,7 @@ private:
     }
 
     // ---------------------------------------------------------------- Target
-    void processTarget(Link& L, const float* inL, const float* inR, float* outL, float* outR, int n, float outStep)
+    void processTarget(Link& L, const float* inL, const float* inR, float* outL, float* outR, int n)
     {
         updateBand();
 
@@ -611,11 +646,12 @@ private:
             {
                 const uint32_t rp = (ringPos_ + (uint32_t)i) & kSpecMask;
                 ringIn_[rp] = ringOut_[rp] = 0.5f * (inL[i] + inR[i]);
-                outGain_ += outStep;
-                outL[i] = inL[i] * outGain_;
-                outR[i] = inR[i] * outGain_;
+                const float og = nextOutGain();
+                outL[i] = inL[i] * og;
+                outR[i] = inR[i] * og;
             }
             ringPos_ += (uint32_t)n;
+            listenMix_ = getInt(kListen) == kListenBand ? 1.0f : 0.0f;   // silent: nothing to fade
             updateLfo(transport_, n);
             fxGlowMax_ = 0.0f; fxAmtMax_ = 0.0f;
             updateMeters(n, 0.0f, 0.0f, linked ? kStatusLinked : kStatusNoSource);
@@ -632,10 +668,38 @@ private:
         // takes to let go however loud the key was.
         const float dAtt = 1.0f - std::exp(-1.0f / (0.001f * (float)sampleRate_));
         const float dRel = 1.0f - std::exp(-1.0f / (0.030f * (float)sampleRate_));
-        const int listen = getInt(kListen);
+        // Listen: Full track (0) and Band only (1) are crossfaded over kListenFadeSec; both are computed while
+        // Band only is heard or the fade runs.
+        const float listenTarget = getInt(kListen) == kListenBand ? 1.0f : 0.0f;
+        const float listenStep = 1.0f / (kListenFadeSec * (float)sampleRate_);
+        // Band only plays each band times its weight: the weights move once per block (Low / High glide), so they
+        // are ramped across the block from the last ones.
+        float soloS[kBands], soloD[kBands];
+        for (int b = 0; b < kBands; ++b)
+        {
+            soloS[b] = soloW_[b] < 0.0f ? weight_[b] : soloW_[b];
+            soloD[b] = (weight_[b] - soloS[b]) / (float)(n > 0 ? n : 1);
+            soloW_[b] = weight_[b];
+        }
+        // The bands computed: those inside Low..High, and those just moved out of it that are still cut, until the
+        // cut has let go (with Release): dropping a cut band at once would jump its gain back to 1. Also, for one
+        // block, a band whose Band only weight is still ramping down to 0.
+        {
+            float active[kBands];
+            for (int b = 0; b < kBands; ++b)
+                active[b] = (weight_[b] > 0.0f || soloS[b] > 0.0f || bandCut_[b] > kHoldCutDb) ? 1.0f : 0.0f;
+            bank_.setActive(active);
+        }
 
         updateLfo(transport_, n);
-        const FxSetup fx = fxSetup();
+        // Edge FX: a change of effect (or Off) first fades the running one out (kFxSwitchSec), then fades the new
+        // one in, so the wet signal never jumps from one effect to another.
+        const int fxWant = getInt(kFx);
+        if (fxRun_ != fxWant && (fxRun_ == kFxOff || fxFade_ <= 0.0f)) { fxRun_ = fxWant; fxSwitchReset(); }
+        const FxSetup fx = fxSetup(fxRun_);
+        if (fx.type == kFxOff) fxFade_ = 0.0f;         // nothing sounds: the next effect may start at once
+        const float fxFadeTarget = fxRun_ == fxWant ? 1.0f : 0.0f;
+        const float fxFadeStep = 1.0f / (kFxSwitchSec * (float)sampleRate_);
         float keyPeak = 0.0f, grMax = 0.0f;
         constexpr int kChunk = 32;   // the band gains are computed in dB every 32 samples (0.7 ms) and ramped in between
         static_assert(kChunk <= KeyBank::kMaxChunk && kChunk <= TargetBank::kMaxChunk, "chunk too long for the filter bank");
@@ -693,13 +757,19 @@ private:
             for (int b = 0; b < kBands; ++b)
             {
                 const float w = weight_[b];
-                if (w <= 0.0f) { bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; gStart[b] = 1.0f; gStep[b] = 0.0f; continue; }
+                // Outside Low..High: no cut. A band just moved out lets its cut go with Release (it is still computed,
+                // see setActive above); once let go it is left alone.
+                if (w <= 0.0f && bandCut_[b] <= kHoldCutDb)
+                {
+                    bandGain_[b] = 1.0f; bandCut_[b] = 0.0f; gStart[b] = 1.0f; gStep[b] = 0.0f;
+                    continue;
+                }
                 // Spectral shape, never below the floor Key Follow leaves: 0% the whole range alike, 100% only where
                 // the key sounds.
                 const float floor = shapeFloor;
                 const float shape = floor + (1.0f - floor) *
                                     mpc::clamp(1.0f + (bandDb[b] - loudest) / (2.0f * kShapeHalfDb), 0.0f, 1.0f);
-                const float want = w * maxCut * depth * shape;
+                const float want = w > 0.0f ? w * maxCut * depth * shape : 0.0f;
                 float gr = bandCut_[b];
                 gr += (want > gr ? cAtt : cRel) * (want - gr);
                 bandCut_[b] = gr = flushDenormal(gr);
@@ -721,34 +791,47 @@ private:
             // Output = all bands, each times its gain. The bands outside Low..High have gain 1 and are not computed:
             // together with the active bands they add up to allpassTotal(input), so
             //   output = allpassTotal(input) + sum over active bands of (gain - 1) x band.
-            // Listen Band only: only the active bands, each times weight x gain.
+            // Listen Band only: only the bands inside Low..High, each times weight x gain.
             // The spectrum's "before ducking" is allpassTotal(input) too, not the raw input: the output went through
             // the same filters, which delay the lows of a transient by a few ms, and measured against the raw input
             // that delay would show up as a cut on every kick even with no key. With all gains at 1 the two are
             // identical, so no key means no red zone.
-            const bool solo = listen == kListenBand;
-            float y[2][kChunk] = {};       // what is played
-            float d[2][kChunk] = {};       // Listen Band only: the whole ducked track, for the spectrum
+            const bool band = listenMix_ > 0.0f || listenTarget > 0.0f;   // Band only heard (or fading)
+            float y[2][kChunk] = {};       // the whole ducked track (Full track)
+            float yb[2][kChunk] = {};      // Band only
             bank_.allpassTotal(x, m);
-            if (!solo) for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = x[ch][i];
-            else       for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) d[ch][i] = x[ch][i];
+            for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < m; ++i) y[ch][i] = x[ch][i];
             for (int b = 0; b < kBands; ++b)
             {
                 if (!bank_.bandOn(b)) continue;
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    const float* band = bands_[b][ch];
+                    const float* bd = bands_[b][ch];
                     float g = gStart[b] - 1.0f;
-                    if (!solo)
-                        for (int i = 0; i < m; ++i) { g += gStep[b]; y[ch][i] += g * band[i]; }
+                    if (!band)
+                        for (int i = 0; i < m; ++i) { g += gStep[b]; y[ch][i] += g * bd[i]; }
                     else
-                    {
-                        const float wb = weight_[b];
-                        for (int i = 0; i < m; ++i) { g += gStep[b]; d[ch][i] += g * band[i]; y[ch][i] += wb * (g + 1.0f) * band[i]; }
-                    }
+                        for (int i = 0; i < m; ++i)
+                        {
+                            g += gStep[b];
+                            const float wb = soloS[b] + soloD[b] * (float)(c0 + i + 1);
+                            y[ch][i] += g * bd[i];
+                            yb[ch][i] += wb * (g + 1.0f) * bd[i];
+                        }
                 }
             }
-            if (fx.type != kFxOff) edgeFx(fx, m, y, gStart, gStep);
+            if (fx.type != kFxOff)
+            {
+                // the effect's part is added to both, so Listen hears it either way
+                float fxd[2][kChunk] = {};
+                const float fadeS = fxFade_;
+                const float fadeE = fxFadeTarget > fadeS ? std::fmin(fxFadeTarget, fadeS + fxFadeStep * (float)m)
+                                                         : std::fmax(fxFadeTarget, fadeS - fxFadeStep * (float)m);
+                edgeFx(fx, m, fxd, gStart, gStep, fadeS, fadeE);
+                fxFade_ = fadeE;
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < m; ++i) { y[ch][i] += fxd[ch][i]; yb[ch][i] += fxd[ch][i]; }
+            }
 
             // The spectrum compares the same path before and after the band gains: not the Output level and not
             // what Listen plays, so turning those does not paint a cut either.
@@ -756,13 +839,21 @@ private:
             {
                 const uint32_t rp = (ringPos_ + (uint32_t)(c0 + i)) & kSpecMask;
                 ringIn_[rp] = 0.5f * (x[0][i] + x[1][i]);
-                ringOut_[rp] = solo ? 0.5f * (d[0][i] + d[1][i]) : 0.5f * (y[0][i] + y[1][i]);
+                ringOut_[rp] = 0.5f * (y[0][i] + y[1][i]);
             }
             for (int i = 0; i < m; ++i)
             {
-                outGain_ += outStep;
-                outL[c0 + i] = y[0][i] * outGain_;
-                outR[c0 + i] = y[1][i] * outGain_;
+                const float og = nextOutGain();
+                float l = y[0][i], r = y[1][i];
+                if (band)
+                {
+                    listenMix_ = listenTarget > listenMix_ ? std::fmin(listenTarget, listenMix_ + listenStep)
+                                                           : std::fmax(listenTarget, listenMix_ - listenStep);
+                    l += listenMix_ * (yb[0][i] - l);
+                    r += listenMix_ * (yb[1][i] - r);
+                }
+                outL[c0 + i] = l * og;
+                outR[c0 + i] = r * og;
             }
         }
         ringPos_ += (uint32_t)n;
@@ -885,10 +976,10 @@ private:
         return 1;
     }
 
-    FxSetup fxSetup()
+    FxSetup fxSetup(int type)
     {
         FxSetup f;
-        f.type = getInt(kFx);
+        f.type = type;
         if (f.type == kFxOff) return f;
         const float sr = (float)sampleRate_;
         const float hiHz = std::fmin(highHz_, 0.4f * sr);
@@ -913,8 +1004,9 @@ private:
         return f;
     }
 
-    // y: the chunk as it will be played; gStart / gStep: the band gains as they were ramped into y.
-    void edgeFx(const FxSetup& f, int m, float (*y)[32], const float* gStart, const float* gStep)
+    // y: receives the effect's part of the chunk (added); gStart / gStep: the band gains as they were ramped into the
+    // chunk; fadeS..fadeE: the effect-switch fade over the chunk (1 = fully on).
+    void edgeFx(const FxSetup& f, int m, float (*y)[32], const float* gStart, const float* gStep, float fadeS, float fadeE)
     {
         const float sr = (float)sampleRate_;
         const float envAtt = 1.0f - std::exp(-1.0f / (0.002f * sr));
@@ -965,7 +1057,7 @@ private:
             float ph = fxPhase_[g];
             for (int i = 0; i < m; ++i)
             {
-                const float wet = w0 + dw * (float)(i + 1);
+                const float wet = (w0 + dw * (float)(i + 1)) * (fadeS + (fadeE - fadeS) * (float)(i + 1) / (float)m);
                 const float pk = std::fmax(std::fabs(src[0][i]), std::fabs(src[1][i]));
                 env += (pk > env ? envAtt : envRel) * (pk - env);
                 if (f.type == kFxRing)
@@ -1100,6 +1192,24 @@ private:
         }
         fxGlowMax_ = 0.0f;
         fxBloomHz_ = -1.0f;   // recompute the high-pass (the rate may have changed)
+        fxFade_ = 0.0f;
+        for (int b = 0; b < kBands; ++b) fxBw_[b] = -1.0f;
+    }
+
+    // A new effect starts (the old one has faded out): clear what belongs to one effect, keep the cut's history
+    // (peak, Tail) and the level envelope.
+    void fxSwitchReset()
+    {
+        for (int g = 0; g < 2; ++g)
+        {
+            fxLevel_[g] = fxPhase_[g] = fxHoldCount_[g] = 0.0f;
+            fxHold_[g][0] = fxHold_[g][1] = 0.0f;
+            fxDc_[g][0] = fxDc_[g][1] = 0.0f;
+            fxHp_[g][0].reset(); fxHp_[g][1].reset();
+        }
+        for (int b = 0; b < kBands; ++b) fxBw_[b] = -1.0f;
+        fxBloomHz_ = -1.0f;
+        fxFade_ = 0.0f;
     }
 
     // Low and High stop at each other, at least kMinBandRatio (1/3 octave) apart: the knob that was turned is held
@@ -1160,8 +1270,7 @@ private:
             if (b == kBands - 1) e1 = std::log(30000.0f);
             weight_[b] = mpc::clamp((std::fmin(e1, l1) - std::fmax(e0, l0)) / (e1 - e0), 0.0f, 1.0f);
         }
-        bank_.setActive(weight_);      // compute only the bands inside Low..High
-        keyBank_.setActive(weight_);
+        keyBank_.setActive(weight_);   // the key: only the bands inside Low..High (the target's: see processTarget)
     }
 
     // Meters: collect peaks for ~1/15 s, then publish them as parameter values the
@@ -1404,7 +1513,14 @@ private:
     float specCutMax_[kBands] = {}, specCutSnap_[kBands] = {};   // the deepest cut per band since the last spectrum
     float lowHz_ = -1.0f, highHz_ = -1.0f, coefLow_ = -1.0f, coefHigh_ = -1.0f;
     float seenLow_ = -1.0f, seenHigh_ = -1.0f;   // Low / High as last checked by holdBandOrder()
-    float outGain_ = 1.0f;
+    float outGain_ = 1.0f, outTarget_ = 1.0f;  // Level now and where it glides to
+    float outCoef_ = 1.0f - std::exp(-1.0f / (kLevelGlideSec * 44100.0f));
+    int runMode_ = -1;                         // the Mode being played (lags kMode while the switch fades)
+    float modeGain_ = 1.0f;                    // the Mode switch fade
+    float listenMix_ = 0.0f;                   // 0 Full track .. 1 Band only, faded
+    float soloW_[kBands] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };   // Band only: the weights last played
+    int fxRun_ = 0;                            // the Edge FX being played (lags kFx while a switch fades)
+    float fxFade_ = 0.0f;                      // its switch fade, 0..1
 
     int lastMode_ = -1, lastLink_ = -1;
     uint32_t lastSeenPos_ = 0xFFFFFFFFu;
