@@ -16,8 +16,8 @@ pad. **Amount** is the one strength knob: 20% a touch, 50% clearly, 100% the ran
 - **Gen1 and Gen2**: 32-bit and 64-bit MPCs, MPC 3 desktop, Knob FX on the MPC Sample.
 - **Light when idle**: when the track and the key are both silent (transport stopped), the filter banks sleep and a
   Target costs about a tenth of its playing CPU; the first sound wakes it with no delay and no change in the sound.
-- **Tested** (v1.2.1): MPC Live III (Gen2) and MPC One (Gen1) standalone, MPC OS 3.11.0; (v1.0.0) MPC 3 desktop
-  3.11.0 on Windows. Details in "Where it was tested" below.
+- **Tested** (v1.2.1): MPC Live III (Gen2) and MPC One (Gen1) standalone, MPC OS 3.11.0; MPC 3 desktop 3.11.0
+  on Windows. Details in "Where it was tested" below.
 
 Keywords: sidechain, spectral sidechain, multiband sidechain, frequency-range ducking, dynamic EQ, trackspacer,
 kick and bass, make room, mix space.
@@ -354,6 +354,7 @@ real screen files; the spectrum pictures show sample levels, on the MPC the colu
 |---|---|---|---|
 | 1.2.1 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-20 |
 | 1.2.1 | MPC One (Gen1), standalone | MPC OS 3.11.0 | 2026-12-20 |
+| 1.2.1 | MPC 3 desktop, Windows | 3.11.0 | 2026-12-20 |
 | 1.2.0 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-17 |
 | 1.2.0 | MPC One (Gen1), standalone | MPC OS 3.11.0 | 2026-12-17 |
 | 1.0.0 | MPC Live III (Gen2), standalone | MPC OS 3.11.0 | 2026-12-16 |
