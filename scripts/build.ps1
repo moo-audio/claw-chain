@@ -14,6 +14,11 @@ if (-not (Test-Path (Join-Path $Sdk "tools\build.py"))) {
     throw "MPC Plugin SDK not found in $Sdk. Run: git submodule update --init   (or set MPC_SDK)"
 }
 
+# From here on only native programs run, and each one's exit code is checked. Windows PowerShell 5.1 turns anything
+# a native program writes to stderr into an error record, which "Stop" makes fatal even when the program succeeded
+# (git apply --check, compiler notes), so errors are not made fatal past this point.
+$ErrorActionPreference = "Continue"
+
 # Python: the py launcher if present (the 'python' alias on Windows is often the Store stub).
 $Py = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python" }
 
@@ -22,8 +27,12 @@ $Py = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python"
 $Patch = Join-Path $Root "patches\sdk-host-sim-windows-getline.patch"
 Push-Location $Sdk
 try {
-    git apply --check $Patch 2>$null
-    if ($LASTEXITCODE -eq 0) { git apply $Patch; Write-Host "Applied $Patch to the SDK" }
+    git apply --check $Patch 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        git apply $Patch
+        if ($LASTEXITCODE -ne 0) { throw "could not apply $Patch" }
+        Write-Host "Applied $Patch to the SDK"
+    }
 } finally { Pop-Location }
 
 $platforms = if ($ThisPlatformOnly) { @("--desktop-platforms", "this") } else { @() }
@@ -38,8 +47,15 @@ if ($LASTEXITCODE -ne 0) { throw "host_sim test failed" }
 $Zig = Join-Path $Sdk ".sdk-tools\zigenv\Scripts\python.exe"
 $Exe = Join-Path $Root "build\link_test.exe"
 & $Zig -m ziglang c++ -std=c++17 -O2 "-I$Sdk\framework" -target x86_64-windows-gnu (Join-Path $Root "tests\link_test.cpp") -o $Exe
+if ($LASTEXITCODE -ne 0) { throw "link test build failed" }
 & $Exe $Dll
 if ($LASTEXITCODE -ne 0) { throw "link test failed" }
 
-if ($Install) { & $Py (Join-Path $Sdk "tools\mpc_local.py") install $Root }
-if ($Package) { & $Py (Join-Path $Sdk "tools\package.py") $Root }
+if ($Install) {
+    & $Py (Join-Path $Sdk "tools\mpc_local.py") install $Root
+    if ($LASTEXITCODE -ne 0) { throw "install failed" }
+}
+if ($Package) {
+    & $Py (Join-Path $Sdk "tools\package.py") $Root
+    if ($LASTEXITCODE -ne 0) { throw "package failed" }
+}
